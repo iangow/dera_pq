@@ -1,0 +1,21 @@
+{
+  "sub": {
+    "columns": "adsh cik name sic countryba stprba cityba zipba bas1 bas2 baph countryma stprma cityma zipma mas1 mas2 countryinc stprinc ein former changed afs wksi fye form period fy fp filed accepted prevrpt detail instance nciks aciks",
+    "col_types": "cicicccccccccccccccccdclccdicdcllcic",
+    "date_cols": ["changed", "filed", "period"],
+    "datetime_cols": ["accepted"]
+  },
+  "tag": {
+    "columns": "tag version custom abstract datatype iord crdr tlabel doc",
+    "col_types": "ccllccccc"
+  },
+  "num": {
+    "columns": "adsh tag version ddate qtrs uom segments coreg value footnote",
+    "col_types": "ccccicccdc",
+    "date_cols": ["ddate"]
+  },
+  "pre": {
+    "columns": "adsh report line stmt inpth rfile tag version plabel negating",
+    "col_types": "ciiclccccl"
+  }
+}

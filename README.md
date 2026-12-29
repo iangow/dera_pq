@@ -63,6 +63,21 @@ stops immediately on 403 or 404. Use `quiet = TRUE` to suppress progress.
 With `cache = FALSE`, retries can resume within one call and no partial
 transfer is kept between calls.
 
+## Local conversion in Python
+
+The independent [Python package](python/README.md) converts a local standard
+financial statement ZIP into the same four Parquet tables. From `python/`,
+run `uv sync --locked`, then use `uv run python`.
+
+```python
+import dera_pq as dp
+
+paths = dp.convert_dera_file("2024q1.zip", data_dir="./example-data")
+```
+
+The [benchmark report](python/benchmarks/REPORT.md) covers full-table
+conversion, memory use and cross-language checks.
+
 ## Website
 
 The pkgdown site is intended to be rendered locally, not in GitHub Actions.

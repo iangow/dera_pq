@@ -6,6 +6,11 @@
   failures. Verify each member before replacing a cached archive. This applies
   to both standard statements and notes.
 
+## Python
+
+* Add the separate `dera-pq` distribution in `python/` for local standard
+  statement conversion with Polars, plus cross-language tests and benchmarks.
+
 # dera.pq 0.0.1.9000 (2026-05-31)
 
 ## Bug fixes

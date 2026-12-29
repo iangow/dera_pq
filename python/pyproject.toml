@@ -1,0 +1,21 @@
+[build-system]
+requires = ["uv_build>=0.9,<0.12"]
+build-backend = "uv_build"
+
+[project]
+name = "dera-pq"
+version = "0.1.0"
+description = "Convert local SEC DERA financial statement archives to Parquet."
+readme = "README.md"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = ["polars>=2.0", "pyarrow>=20"]
+
+[dependency-groups]
+dev = ["pytest>=8", "duckdb>=1.2", "ruff"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 79
