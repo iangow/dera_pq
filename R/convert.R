@@ -1,36 +1,3 @@
-download_zip <- function(url, user_agent = NULL, quiet = FALSE,
-                         cache_file = NULL, last_modified = NULL) {
-  user_agent <- dera_user_agent(user_agent)
-  dest <- cache_file %||% tempfile(fileext = ".zip")
-  if (!is.null(cache_file) && .valid_zip_file(cache_file)) {
-    if (.zip_cache_metadata_matches(cache_file, last_modified)) {
-      if (!quiet) {
-        message("Using cached ", cache_file)
-      }
-      return(cache_file)
-    }
-    if (!quiet) {
-      message("Cached zip is stale; downloading ", url)
-    }
-  }
-
-  if (!is.null(cache_file)) {
-    dir.create(dirname(cache_file), recursive = TRUE, showWarnings = FALSE)
-  }
-
-  req <- httr2::request(url) |>
-    httr2::req_user_agent(user_agent)
-
-  httr2::req_perform(req, path = dest)
-  if (!is.null(cache_file)) {
-    .write_zip_cache_metadata(cache_file, url, last_modified)
-  }
-  if (!quiet) {
-    message("Downloaded ", url)
-  }
-  dest
-}
-
 .valid_zip_file <- function(path) {
   file.exists(path) &&
     isTRUE(file.info(path)$size > 0) &&
@@ -317,8 +284,10 @@ update_dataset_file <- function(file, dataset, data_dir = NULL,
     user_agent = user_agent,
     quiet = quiet,
     cache_file = .zip_cache_file(file, cfg, data_dir, cache = cache),
-    last_modified = last_modified
+    last_modified = last_modified,
+    required = vapply(cfg$table_specs, `[[`, "", "source")
   )
+  last_modified <- attr(zip_file, "last_modified") %||% last_modified
   if (isFALSE(cache) || is.null(cache)) {
     on.exit(unlink(zip_file), add = TRUE)
   }

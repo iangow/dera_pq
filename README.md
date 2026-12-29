@@ -46,6 +46,23 @@ The standard financial-statement files are written under
 `$DATA_DIR/dera`. The financial-statement-and-notes files are written under
 `$DATA_DIR/dera_notes`.
 
+## ZIP cache and interrupted downloads
+
+By default, ZIPs and their revision records live under
+`tools::R_user_dir("dera.pq", "cache")` in `dera` and `dera_notes`.
+Use `cache = "/path/to/zip-cache"` for a different directory. A partial
+transfer keeps its `.part` file and validator there. Repeating the same
+update can resume it. A changed or unverified representation triggers a
+fresh download. A valid cached ZIP remains available until its replacement
+passes the member and CRC checks. Allow scratch space for the largest
+uncompressed member. The small `.lock` file coordinates concurrent downloads.
+
+Archive discovery, revision checks and downloads retry transient failures up
+to ten total attempts per request. The downloader honors `Retry-After` and
+stops immediately on 403 or 404. Use `quiet = TRUE` to suppress progress.
+With `cache = FALSE`, retries can resume within one call and no partial
+transfer is kept between calls.
+
 ## Website
 
 The pkgdown site is intended to be rendered locally, not in GitHub Actions.

@@ -1,3 +1,11 @@
+# Development version
+
+## R downloads
+
+* Resume interrupted ZIP transfers using HTTP validators and retry transient
+  failures. Verify each member before replacing a cached archive. This applies
+  to both standard statements and notes.
+
 # dera.pq 0.0.1.9000 (2026-05-31)
 
 ## Bug fixes

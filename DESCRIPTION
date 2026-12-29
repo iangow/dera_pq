@@ -20,15 +20,18 @@ Depends:
 Imports:
     arrow,
     dplyr,
-    httr2,
+    filelock,
+    httr2 (>= 1.2.0),
     lubridate,
     purrr,
     readr,
     rlang,
     rvest,
     stringr,
-    tibble
+    tibble,
+    zip (>= 3.0.0)
 Suggests:
+    callr,
     knitr,
     pkgdown,
     quarto,

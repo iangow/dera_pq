@@ -1,10 +1,7 @@
 get_last_modified <- function(url, user_agent = NULL) {
   user_agent <- dera_user_agent(user_agent)
 
-  resp <- httr2::request(url) |>
-    httr2::req_method("HEAD") |>
-    httr2::req_user_agent(user_agent) |>
-    httr2::req_perform()
+  resp <- .discovery_request(url, user_agent, "HEAD")
 
   httr2::resp_headers(resp)[["last-modified"]]
 }
@@ -22,9 +19,7 @@ available_dera_files <- function(dataset = c("dera", "dera_notes"),
   cfg <- dera_datasets(dataset)
   user_agent <- dera_user_agent(user_agent)
 
-  resp <- httr2::request(cfg$page_url) |>
-    httr2::req_user_agent(user_agent) |>
-    httr2::req_perform() |>
+  resp <- .discovery_request(cfg$page_url, user_agent) |>
     httr2::resp_body_html() |>
     rvest::html_elements("body") |>
     rvest::html_elements("a") |>
