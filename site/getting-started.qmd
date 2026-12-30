@@ -335,17 +335,29 @@ For a ZIP already on disk, `dp.convert_dera_file(path, tables=tables)` works off
 ### How conversion handles parsing problems {#automatic-conversion}
 
 By default, `convert_dera_file()`, `update_dera_file()` and `update_dera()`
-use `strategy="auto"`. Polars writes checked batches to a temporary Parquet
-file with `sink_parquet()`. The converter checks its row count, schema
-and metadata before replacing the local table.
+use `strategy="auto"`. They share the Polars parser and optional Rust
+field counter with streaming ZIP and SEC queries. The converter writes
+batches to a temporary Parquet file with `sink_parquet()` and checks its
+row count, schema and metadata before replacing the local table.
 
-If a batch needs repairs, the converter discards the staged table and
-rereads that ZIP member with the diagnostic reader. This can repeat a
+A streaming query can repair one block at a time. When a repair affects
+the whole table, the converter discards the staged output and rereads
+that ZIP member with the diagnostic reader. This can repeat a
 transfer when using `source="sec"`. For example, a stray quote late in
 the 2014 Q1 numeric notes requires preserving literal quotation marks
 even in earlier records. You can [inspect the result](articles/cache.qmd#check-the-revision)
 with `dera_file_metadata()`. The fields `dera_parse_repairs` and
 `dera_parse_problem_count` describe repairs and remaining problems.
+
+In both packages, `dera_initial_parse_problem_count` counts problems before
+repair and `dera_initial_parse_problem_rows` lists the first 50 locations.
+When either reader retries a notes table with literal quotes, it checks
+every column for unmatched opening quotes and includes any extra tabs
+that needed repair. Locations are physical line numbers in the SEC file,
+counting the header as line 1. The
+[2015 Q1 text notes](benchmarks.qmd#quote-repairs-and-verification) have
+one unmatched quote and six rows with extra tabs, with no problems left
+after repair.
 
 ## Read directly from the SEC in Python {#direct-sec}
 
@@ -458,7 +470,15 @@ quotes around a word at the start of a footnote.
 
 If you need the entire table in memory, `dp.read_dera_zip("2024q1.zip", table="sub")` returns a DataFrame.
 
-Both ZIP readers check that each physical line yields one record, look for unmatched quotes in numeric notes and verify the columns and types in each batch when streaming. To repeat a query after a full checked scan of the same members and ZIP revision, you can pass `streaming=True, validate=False`. A short `head()` can leave later records unchecked. Without these checks malformed records can merge silently. The readers still check member names and headers, apply notes repairs and stop on parsing errors.
+Local ZIP and direct SEC streams check the number of fields in each record, compare parsed rows with physical lines, look for unmatched quotes in numeric notes and verify the columns and types in each batch. These checks apply to every block read. A short `head()` may leave later records unread.
+
+The optional Rust helper counts fields on each line without copying
+the block. If the helper is unavailable or a quoted tab makes the
+count ambiguous, the reader checks a temporary final field instead.
+Both paths check every record, including fields omitted by the query.
+For irregular data, the streaming readers retry just the affected block
+with Arrow using the bytes already in memory. Check `field_counter` in
+`dera-pq doctor --json` to see which helper is available.
 
 To use several tables together, pass `tables`. The result is a dictionary keyed by table name. For example, use the filing identifiers in `sub` to select numeric facts in `num`.
 
@@ -478,7 +498,7 @@ Omitting both arguments gives you a dictionary with all the tables in the ZIP. F
 Both functions work offline. Collect lazy queries inside the `with` block. Choose how to handle the selected members based on how often you need them.
 
 - With `streaming=True`, each query decompresses the member again. This saves temporary disk space.
-- By default, the reader extracts each selected member once to a temporary file and removes it on exit. This works well for repeated queries. Use this mode if streaming encounters malformed records that need repair.
+- By default, the reader extracts each selected member once to a temporary file and removes it on exit. This works well for repeated queries. Use this mode if streaming cannot repair a malformed record.
 - For repeated analysis across periods, the [local Parquet tables](#filter-and-select) avoid unpacking the ZIPs on each run.
 
 ## Keep the repository current

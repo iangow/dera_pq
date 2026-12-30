@@ -1,8 +1,10 @@
 # SEC DERA financial statements
 
 Use `dera-pq guide` or `python -m dera_pq guide` offline. The CLI never prompts.
-Use `dera-pq doctor --json` to see the effective directories and whether a
-contact is configured. Never print the contact or the contents of .env.
+Use `dera-pq doctor --json` to see the effective directories, contact status
+and field counter (rust or python) for streaming queries and automatic
+conversion. Both check every record.
+Never print the contact or the contents of .env.
 Python uses explicit arguments, then the nearest .env, then the environment.
 In R, existing environment settings take precedence over .env.
 

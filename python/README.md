@@ -8,6 +8,11 @@ From the repository root, run `cd python` and `uv sync --locked`. Run the
 examples in `uv run python`, or install this directory with
 `uv add /path/to/dera_pq/python` from another project.
 
+When installing from a package index, a compatible platform wheel includes
+a Rust helper for streaming queries and automatic conversion. The universal
+wheel and a normal source install use the Python fallback. Neither requires
+a local compiler. Run `dera-pq doctor --json` to check `field_counter`.
+
 ## Download and update
 
 Put your own paths and contact in a project `.env` file excluded from Git.
@@ -132,7 +137,15 @@ memory.
 Filter early and select just the columns you need. For example, a
 `num_notes` query that filters on `tag`, `adsh` or `qtrs` can skip date
 and amount conversions for discarded rows. The reader still checks the
-structure of each block it reads. This also applies to `scan_dera_sec()`.
+structure of each block it reads. Both this reader and `scan_dera_sec()`
+use Polars to parse decompressed blocks. For irregular rows or ambiguous
+quotes, they retry just the affected block with Arrow. This needs no
+additional ZIP read or HTTP request.
+
+The optional Rust helper counts fields on each line without copying
+the block. If the helper is unavailable or a quoted tab makes the
+count ambiguous, the reader checks a temporary final field instead.
+Both paths check every record, including fields omitted by the query.
 
 For a large extract, use `sink_parquet()` inside the `with` block. For
 example, you can save facts reported at a point in time without collecting
@@ -151,13 +164,10 @@ Keep the extract outside `DATA_DIR/dera` and `DATA_DIR/dera_notes`.
 Use `convert_dera_file()` or `update_dera()` for complete tables with
 SEC revisions and parsing diagnostics.
 
-Both readers check streamed records by default. They compare parsed rows
-with physical lines, flag unmatched quotes in numeric notes and verify
-the column names and types of each batch. To repeat a query after a full
-checked scan of the same members and revision, you can pass
-`streaming=True, validate=False`. An earlier `head()` may have checked only
-part of a member. Skipping validation can let malformed records merge
-silently. ZIP member names, headers and CSV parsing are still checked.
+Both local ZIP and direct SEC streams check field counts, compare parsed
+rows with physical lines, flag unmatched quotes in numeric notes and
+verify the column names and types of each batch. These checks apply to
+every block read. A short `head()` may leave later records unread.
 
 By default, the reader extracts selected members to temporary files once
 and removes them on exit. This allows reuse across queries and repairs
@@ -337,8 +347,9 @@ and then renamed individually. Avoid concurrent writers for one period.
   default a matching R cache sidecar (`2024q1.zip.dcf`) supplies it.
   Without either source, both revision fields are empty. R will
   request an update. Filesystem modification times are never substituted.
-* The default `strategy="auto"` streams checked batches through Polars
-  `sink_parquet()`. A parsing problem triggers a retry of that member with
+* The default `strategy="auto"` uses the same checked Polars parser as
+  streaming ZIP and SEC queries. It writes batches with `sink_parquet()`.
+  When a table needs repairs, the converter rereads that member with
   full diagnostics. An unmatched quote in notes can require reading the
   whole member again with literal quotes, including earlier batches.
   A direct SEC read can therefore transfer a member more than once.

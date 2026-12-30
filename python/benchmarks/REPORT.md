@@ -2,56 +2,121 @@
 
 ## Automatic conversion
 
-The current default, `strategy="auto"`, writes checked batches with Polars
-`sink_parquet()`. If a batch needs repair, the converter rereads that ZIP
-member with the previous diagnostic reader. The table compares the default
-with `strategy="memory"`, which uses the diagnostic reader from the start.
-Both strategies use the same input block sizes for notes.
+The default `strategy="auto"` uses the same checked Polars parser as
+streaming queries. It writes batches with `sink_parquet()`. The largest
+gain was on the 9.1 million numeric notes in 2024 Q1. Conversion took
+1.97 seconds with the Rust field counter and 2.02 seconds with the Python
+fallback, down from 4.47 seconds. Peak memory fell by 47% and 44%,
+respectively.
 
-These are medians of three local conversions per method and table in
-separate Python processes with four Polars threads. Each run starts from
-a cached ZIP and ends with the completed Parquet file. Times exclude
-network transfers, interpreter startup and the subsequent comparison.
-Memory is peak resident memory for the process.
+**Previous** is the automatic converter immediately before the change.
+It used a separate Polars scan for statements and Arrow for notes.
+**Rust** and **Python** use the shared parser with the indicated field
+counter. Both check every record. **Diagnostic** uses `strategy="memory"`
+from the start.
 
-| Table | Period | Rows | Auto (s) | Diagnostic (s) | Auto (MiB) | Diagnostic (MiB) |
+### Elapsed time in seconds
+
+| Table | Period | Rows | Previous | Rust | Python | Diagnostic |
 |:--|:--|--:|--:|--:|--:|--:|
-| `num` | 2024 Q1 | 3,428,694 | 1.04 | 2.15 | 384 | 3,611 |
-| `num_notes` | 2024 Q1 | 9,101,360 | 4.57 | 6.98 | 712 | 637 |
-| `txt_notes` | 2024 Q1 | 1,443,193 | 1.20 | 3.63 | 918 | 1,035 |
-| `num_notes` | 2014 Q1 | 8,045,718 | 6.92 | 7.73 | 767 | 675 |
+| `num` | 2024 Q1 | 3,428,694 | 1.03 | 0.66 | 0.68 | 2.19 |
+| `num_notes` | 2024 Q1 | 9,101,360 | 4.47 | 1.97 | 2.02 | 6.95 |
+| `txt_notes` | 2024 Q1 | 1,443,193 | 1.20 | 1.22 | 1.30 | 3.36 |
+| `num_notes` | 2014 Q1 | 8,045,718 | 7.46 | 6.53 | 6.99 | 8.34 |
 
-The 2014 Q1 run retried the member after encountering a malformed quote
-on line 3,436,604. Both strategies produced byte-identical files and
-preserved the 20 footnotes whose quotation marks differed in an earlier
-one-pass experiment.
+The 2024 Q1 text notes showed considerable variation. The previous
+converter took 1.00–1.83 seconds and the new one with Rust took 1.19–1.67
+seconds. Each was faster in four of the eight paired trials.
 
-We compared every value, row order, Arrow types and metadata across the
-four statements and eight notes tables for 2024 Q1, the 2014 Q1 numeric
-notes and the 2015 Q1 text notes. All 14 comparisons matched. Neither
-strategy changed the existing repository during the tests.
+### Peak resident memory in MiB
 
-To time a selected table on macOS, run this in a fresh process from
-`python/` with `POLARS_MAX_THREADS=4` and `RAW_DATA_DIR` set to the ZIP root. Repeat
-with `strategy="memory"` for the diagnostic reader.
+| Table | Period | Rows | Previous | Rust | Python | Diagnostic |
+|:--|:--|--:|--:|--:|--:|--:|
+| `num` | 2024 Q1 | 3,428,694 | 379 | 392 | 391 | 3,617 |
+| `num_notes` | 2024 Q1 | 9,101,360 | 713 | 379 | 399 | 638 |
+| `txt_notes` | 2024 Q1 | 1,443,193 | 775 | 670 | 686 | 1,041 |
+| `num_notes` | 2014 Q1 | 8,045,718 | 760 | 776 | 743 | 672 |
 
-```python
-import resource
-from tempfile import TemporaryDirectory
-from time import perf_counter
+### CPU time in seconds
 
-import dera_pq as dp
+| Table | Period | Rows | Previous | Rust | Python | Diagnostic |
+|:--|:--|--:|--:|--:|--:|--:|
+| `num` | 2024 Q1 | 3,428,694 | 3.12 | 2.39 | 2.43 | 3.43 |
+| `num_notes` | 2024 Q1 | 9,101,360 | 8.43 | 6.76 | 6.85 | 9.62 |
+| `txt_notes` | 2024 Q1 | 1,443,193 | 5.10 | 5.12 | 5.08 | 4.77 |
+| `num_notes` | 2014 Q1 | 8,045,718 | 11.39 | 10.94 | 11.43 | 11.98 |
 
-path = dp.dera_cache_dir("dera_notes") / "2014q1_notes.zip"
-with TemporaryDirectory() as out:
-    start = perf_counter()
-    files = dp.convert_dera_file(
-        path, out, tables="num_notes", strategy="auto"
-    )
-    print(perf_counter() - start, "seconds")
-    print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20, "MiB")
-    print(dp.dera_file_metadata(files["num_notes"])["dera_parse_repairs"])
+CPU time sums the work of all threads in the conversion process.
+The Mac was also running other jobs. We did not record load for each
+timed run, so small elapsed-time differences are hard to interpret.
+The numeric results were consistent across all four pairs. With Rust,
+2024 Q1 `num` used about 23% less CPU time and `num_notes` about 20%
+less in every pair.
+
+### Quote repairs and verification
+
+In the 2014 Q1 numeric notes the reader encountered an unmatched quote on
+line 3,436,604. It discarded the staged output and reread `num.tsv` with
+literal quotes. The result was byte-identical to the diagnostic Python
+conversion. All 20 footnotes that differed in an earlier one-pass experiment
+matched the SEC text and a fresh R conversion, including the two before the
+problem line. The final file had no remaining parse problems.
+
+All 8,045,718 rows in that table and all 3,428,694 rows in the 2024 Q1
+statement `num` table matched R, including order, types, nulls and DERA
+metadata.
+
+The 2015 Q1 text notes contain six rows with extra tabs and an unmatched
+opening quote in `"LIBOR` on line 34,870. R's first read absorbed 1,180
+subsequent records into that field. Python encountered a tab error before
+reaching that quote. Both packages now use the physical lines from the
+literal reread to report all seven issues, counting the header as line 1.
+
+A fresh conversion in both languages matched on all 782,032 rows, all
+20 columns and all 12 metadata fields. The initial problem lines are
+`6850,6962,7074,34870,227379,227380,757144`. No parse problems remain.
+The change affected only the two initial diagnostic fields. The original
+block-size timings below predate this correction.
+
+We checked another 40 notes tables from 26 SEC ZIPs. Of these, 37 needed
+only quote repairs and three also needed tab repairs. Counting unmatched
+opening quotes across the entire literal reread caught problems in later
+columns and batches. Both readers reported the same 304 unmatched quotes
+and 28 rows with extra tabs as an independent scan of the source lines.
+All 12 metadata fields agreed between R and Python, with no remaining
+parse problems. All 68,126,614 rows matched the existing Parquet files
+in order, types, values and nulls.
+
+We also compared automatic conversion with the Python diagnostic reader
+for all four statement and eight notes tables for 2024 Q1 plus both
+historical notes tables. Both builds matched the diagnostic reader on
+values, order, Arrow types and metadata in all 14 comparisons.
+
+### Measurement and reproduction
+
+The tables show medians of four runs per method and table, extended to
+eight for the more variable text notes. We rotated the starting method.
+Each run used a fresh Python process with four Polars threads on an Apple
+Silicon Mac running Python 3.13.11, Polars 2.2.0 and PyArrow 27.0.0.
+Timing covers `convert_dera_file()` from a cached ZIP to the completed
+Parquet file in a temporary repository. It excludes downloads, interpreter
+startup and output comparisons. Memory is the process high-water mark.
+
+The individual measurements and SEC revisions are in
+`python/benchmarks/conversion.csv`. To repeat the comparison, set
+`RAW_DATA_DIR` to the ZIP cache root and run from `python/` on macOS or
+Linux. Choose a new output file.
+
+```sh
+uv run --locked python benchmarks/conversion.py --output /tmp/conversion.csv
 ```
+
+The driver compares the Python fallback and diagnostic reader and includes
+the Rust counter when installed. See `python/BUILDING.md` to build it
+locally. To include an earlier converter, pass `--previous` with the path
+to its `python/src` directory. The driver now also records UTC start time,
+logical CPU count and the one-minute load average before and after each
+conversion.
 
 ## Input block size for notes
 
@@ -60,39 +125,49 @@ Python uses 8 MiB blocks for `num_notes`, `pre_notes`, `tag_notes`,
 and `sub_notes`. These settings apply to local ZIP and direct SEC
 conversions, including diagnostic retries.
 
-We varied the size of the input blocks Arrow reads from the ZIP member
-and kept the Polars Parquet row group size fixed for each table. The
-figures are medians of three `strategy="auto"` conversions per setting
-for 2024 Q1. Each time is in seconds and peak resident memory is in MiB.
+The shared parser finishes the current record at each block boundary.
+We varied the target size, leaving the Polars row group size fixed.
+These are medians of three 2024 Q1 conversions per setting, alternating
+the starting size and using the Rust counter. Elapsed time is in seconds
+and peak resident memory is in MiB.
+
+The Mac was busy during this separate experiment. Its one-minute load
+average reached 22 on 14 logical CPUs. Compare the two sizes within
+this experiment. The times are less reliable for comparisons with the
+earlier runs above.
 
 | Table | Rows | Time, 16 MiB | Time, 8 MiB | Peak, 16 MiB | Peak, 8 MiB |
 |:--|--:|--:|--:|--:|--:|
-| `num_notes` | 9,101,360 | 4.43 | 4.56 | 1,165 | 707 |
-| `pre_notes` | 6,279,813 | 1.61 | 1.65 | 1,148 | 686 |
-| `tag_notes` | 1,012,939 | 0.38 | 0.37 | 768 | 627 |
-| `dim_notes` | 703,169 | 0.19 | 0.18 | 497 | 384 |
-| `cal_notes` | 878,377 | 0.24 | 0.23 | 533 | 445 |
-| `ren_notes` | 519,609 | 0.24 | 0.24 | 638 | 518 |
-| `sub_notes` | 24,364 | 0.08 | 0.08 | 202 | 203 |
-| `txt_notes` | 1,443,193 | 1.01 | 1.46 | 773 | 864 |
+| `num_notes` | 9,101,360 | 2.10 | 2.40 | 539 | 373 |
+| `pre_notes` | 6,279,813 | 0.99 | 1.34 | 515 | 361 |
+| `tag_notes` | 1,012,939 | 0.30 | 0.30 | 578 | 455 |
+| `dim_notes` | 703,169 | 0.22 | 0.21 | 447 | 352 |
+| `cal_notes` | 878,377 | 0.21 | 0.22 | 413 | 313 |
+| `ren_notes` | 519,609 | 0.20 | 0.20 | 504 | 388 |
+| `sub_notes` | 24,364 | 0.07 | 0.06 | 184 | 185 |
+| `txt_notes` | 1,443,193 | 1.65 | 2.00 | 655 | 502 |
 
-All eight 2024 Q1 outputs were byte-identical across block sizes.
-Smaller blocks cut peak memory by about 40% for `num_notes` and
-`pre_notes`. For `txt_notes`, 16 MiB was faster and used less memory in
-2024 Q1, 2025 Q1 and March 2026. The `sub_notes` member fit in a single
-block at either size in all three periods.
+The 8 MiB setting used about 30% less peak memory for both `num_notes`
+and `pre_notes`. For `txt_notes`, 16 MiB took less time and used more
+memory in 2024 Q1, 2025 Q1 and March 2026. Block size made little
+difference to peak memory for the smaller `sub_notes` table.
 
-The 2015 Q1 `txt_notes` member required quote and tab repairs. In a single
-comparison, 8 MiB used 651 MiB of peak memory and 16 MiB used 1,008 MiB.
-Both took about six seconds and produced the same values and diagnostics.
+We also ran a single pair for each of the two repaired tables. With
+8 MiB blocks, peak memory fell from 1,235 to 783 MiB for the 2014 Q1
+numeric notes and from 773 to 637 MiB for the 2015 Q1 text notes.
+Both sizes produced the same values, row order, types and metadata
+in all 14 comparisons, including repair diagnostics.
 
-If a record crosses two 8 MiB block boundaries, the reader retries
-that member with 16 MiB blocks.
+If a record crosses two 8 MiB block boundaries during an Arrow diagnostic
+read, the reader retries that member with 16 MiB blocks.
 
-The diagnostic writer produces a Parquet row group per input batch for
-numeric notes. For the repaired 2014 Q1 `num_notes` table, switching from
-16 MiB to 8 MiB increased the file size from 109 to 113 MiB. All values,
-row order, types and metadata matched, including the repair diagnostics.
+The individual runs are in `python/benchmarks/block_sizes.csv`. To
+repeat this experiment from `python/`, use a new destination file.
+
+```sh
+uv run --locked python benchmarks/conversion.py --block-sizes --reps 3 \
+  --output /tmp/block_sizes.csv
+```
 
 ## Earlier full-quarter comparison
 

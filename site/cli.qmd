@@ -10,8 +10,9 @@ before downloading.
 
 ## Inspect local data
 
-These commands work offline. The first reports effective directories
-and whether a contact is configured. It keeps the contact private.
+These commands work offline. The first reports effective directories,
+whether a contact is configured and which field counter (`rust` or `python`)
+streaming queries and automatic conversion use. It keeps the contact private.
 
 ```sh
 dera-pq doctor --json

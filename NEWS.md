@@ -7,9 +7,13 @@
   SEC ZIP's `last_modified_utc` to decide whether to update.
 
 * Fix silent row loss in the R notes reader when a stray opening quote
-  absorbs subsequent lines. Record the first merged row and retry with
-  literal quotes before repairing extra tabs. Rebuild affected older
-  Parquet files explicitly, since their SEC revision dates have not changed.
+  absorbs subsequent lines. Retry with literal quotes before repairing
+  extra tabs. Rebuild affected older Parquet files explicitly, since their
+  SEC revision dates have not changed.
+* Count unmatched opening quotes across the entire notes table whenever
+  R or Python rereads it with literal quotes, even if no tabs need repair.
+  Both packages report physical line numbers, including all seven initial
+  problems in the 2015 Q1 text notes.
 * Preserve large whole amounts in the R numeric notes reader when the
   SEC appends a decimal point and trailing zeros.
 * Add `cached_dera()` for inspecting local ZIPs offline. The
@@ -36,7 +40,10 @@
   batches with Polars `sink_parquet()` and retry individual members with
   the existing diagnostic reader when parsing problems arise. Keep the
   Arrow schema and SEC revision metadata readable from both languages.
-* Use 8 MiB Arrow input blocks for Python notes conversions and updates,
+* Share the checked Polars parser and optional Rust field counter between
+  streaming queries and automatic conversion. A late unmatched quote can
+  still trigger a reread of the entire notes table to preserve earlier text.
+* Target 8 MiB input blocks for Python notes conversions and updates,
   including diagnostic retries. Keep 16 MiB for `txt_notes` and `sub_notes`.
 * Use `archive=True` on conversion or update to save replaced Parquet
   files by the old SEC ZIP revision. The CLI accepts `--archive`.
@@ -46,9 +53,15 @@
   full ZIPs. A matching local ZIP can supply the same member bytes.
 * Let streaming ZIP and SEC queries filter on filing identifiers and
   other selection fields before converting dates and amounts. Parse
-  numeric tables in parallel within each decompressed block.
+  decompressed blocks directly in Polars, with an Arrow retry for
+  irregular records and ambiguous quoting.
+* Use an optional Rust extension to count fields directly in decompressed
+  ZIP and SEC blocks. The Python fallback retains the same checks and
+  repairs. `dera-pq doctor --json` reports the available field counter.
 * Share streaming repairs for extra tabs and unmatched quotes in notes
-  between local and SEC reads.
+  between local and SEC reads. Speed up streaming of `txt_notes` by
+  checking for unmatched quotes first and checking field counts during
+  parsing, even when the query selects only a subset of the columns.
 * Add the `dera-pq` command with an offline guide, local diagnostics,
   JSON output, dry runs and selected updates.
 
@@ -67,9 +80,9 @@
   Pass `table` for one frame or `tables` for a dictionary of frames.
   Lazy scans allow filters on form and tag before converting other columns.
 * Pass `streaming=True` to either ZIP reader to decompress records in
-  batches without temporary files. The reader checks record counts,
-  numeric note quotes and batch schemas by default. Pass `validate=False`
-  to skip these checks on previously validated streams.
+  batches without temporary files. Local and direct SEC streams always
+  check field and record counts, numeric note quotes and batch schemas.
+  The Python readers no longer take a `validate` argument.
 
 # dera.pq 0.0.1.9000 (2026-05-31)
 
