@@ -5,6 +5,7 @@ from pathlib import Path
 from test_convert import make_archive
 
 import dera_pq as dp
+from dera_pq import _scan
 from dera_pq._cli import main
 
 
@@ -17,6 +18,8 @@ def test_guide_and_versions(capsys, monkeypatch):
     assert "private@example.org" not in report
     meta = json.loads(report)
     assert meta["user_agent_configured"]
+    expected_counter = "rust" if _scan._count_rows else "python"
+    assert meta["field_counter"] == expected_counter
     root = Path(__file__).resolve().parents[1]
     expected = tomllib.loads((root / "pyproject.toml").read_text())["project"][
         "version"

@@ -13,6 +13,11 @@ from pyarrow import csv as arrow_csv
 
 from ._tables import NOTES_SPECS, SPECS
 
+try:
+    from ._width import count_rows as _count_rows
+except ImportError:
+    _count_rows = None
+
 ZONE = "America/New_York"
 _STREAM_BLOCK_SIZE = 8 << 20
 
@@ -90,17 +95,25 @@ def _polars_block(data, names, columns):
     if b"\0" in data:
         raise ValueError("Record already contains the end marker")
     quote = _quote_char(data)
-    # Check the position of a temporary final field on every physical line.
-    size = len(data)
-    data = data.replace(b"\n", b"\t\0\n")
-    rows = (len(data) - size) // 2
-    names = [*names, "_end"]
-    if columns is not None:
-        columns = [*columns, "_end"]
+    rows = None
+    if _count_rows is not None:
+        rows = _count_rows(data, len(names), quote is not None)
+
+    # Without the extension, or when a raw tab count is ambiguous, check
+    # the position of a temporary final field on every physical line.
+    marked = rows is None
+    if marked:
+        size = len(data)
+        data = data.replace(b"\n", b"\t\0\n")
+        rows = (len(data) - size) // 2
+        names = [*names, "_end"]
+        if columns is not None:
+            columns = [*columns, "_end"]
 
     indices = None
     if columns is not None:
-        indices = [names.index(c) for c in columns]
+        # Polars needs a column to count rows for an empty projection.
+        indices = [names.index(c) for c in columns] or [0]
     frame = pl.read_csv(
         data,
         has_header=False,
@@ -111,7 +124,7 @@ def _polars_block(data, names, columns):
         empty_string_is_null=False,
         glob=False,
     )
-    if not (frame.drop_in_place("_end") == "\0").all():
+    if marked and not (frame.drop_in_place("_end") == "\0").all():
         raise ValueError("Unexpected number of SEC fields")
     if frame.height != rows:
         raise ValueError("Unexpected number of SEC records")

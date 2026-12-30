@@ -24,3 +24,6 @@ __pycache__/
 /python/dist/
 .env
 .Renviron
+/python/target/
+/python/src/dera_pq/_width*.so
+/python/src/dera_pq/_width*.pyd

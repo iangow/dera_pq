@@ -23,3 +23,13 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 79
+
+# The default wheel and source install work without a Rust toolchain.
+[tool.uv.build-backend]
+source-include = ["Cargo.toml", "Cargo.lock", "rust/*.rs"]
+source-exclude = ["*.so", "*.pyd"]
+
+[tool.maturin]
+python-source = "src"
+module-name = "dera_pq._width"
+exclude = ["**/__pycache__/**", "**/*.pyc"]

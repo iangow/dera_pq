@@ -14,6 +14,7 @@ import polars as pl
 
 import dera_pq as dp
 
+from . import _scan
 from ._tables import PERIOD, TABLES, archive_info, selected_tables
 
 
@@ -96,6 +97,7 @@ def execute(args):
             contact = False
         return {
             "version": version("dera-pq"),
+            "field_counter": "rust" if _scan._count_rows else "python",
             "data_dir": dp.dera_data_dir().resolve(),
             "zip_dirs": {d: dp.dera_cache_dir(d).resolve() for d in TABLES},
             "user_agent_configured": contact,
