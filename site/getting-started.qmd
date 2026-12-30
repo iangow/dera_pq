@@ -69,14 +69,27 @@ dera_cache_dir()
 
 ### Python
 
-Python reads the nearest `.env` first, then the process environment. It checks again on each call without changing `os.environ`. Set `PYTHON_DOTENV_DISABLED=1` in the process to use only the environment.
+[Check your settings](python/doctor.qmd) offline. The report includes the effective directories, whether they exist and whether the SEC contact has a valid format. It keeps the contact private.
 
 ```python
 import dera_pq as dp
 
-print(dp.dera_data_dir())
-print(dp.dera_cache_dir())
+print(dp.doctor())
 ```
+
+To change defaults for this session, use [`configure()`](python/configure.qmd). Supply only the settings you want to change.
+
+```python
+dp.configure(
+    data_dir="~/pq_data",
+    raw_data_dir="/Volumes/External/raw_data",
+    user_agent="Jane Doe jane@example.com",
+)
+```
+
+Add `save=True` to ask before saving these settings to `.env` in the **working directory**. The prompt shows the path and setting names. Only `y` or `yes` writes the file. Press Enter to keep the settings in memory. Paths become absolute when configured. [`dp.reset_config()`](python/reset_config.qmd) clears session overrides and leaves any saved file intact.
+
+Explicit arguments take priority over session defaults, followed by the nearest `.env` and the process environment. Python leaves `os.environ` unchanged. Set `PYTHON_DOTENV_DISABLED=1` to skip reading `.env`.
 
 :::
 

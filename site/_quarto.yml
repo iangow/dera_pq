@@ -82,6 +82,7 @@ quartodoc:
       contents:
         - cached_dera
         - local_dera_periods
+        - check_dera
         - load_dera
         - scan_dera_zip
         - read_dera_zip
@@ -101,6 +102,9 @@ quartodoc:
         - update_dera
     - title: Configuration and metadata
       contents:
+        - doctor
+        - configure
+        - reset_config
         - dera_data_dir
         - dera_cache_dir
         - dera_user_agent

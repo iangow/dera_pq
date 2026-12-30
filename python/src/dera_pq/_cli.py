@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import re
 import sys
 from importlib.metadata import version
 from importlib.resources import files
@@ -14,8 +13,7 @@ import polars as pl
 
 import dera_pq as dp
 
-from . import _scan
-from ._tables import PERIOD, TABLES, archive_info, selected_tables
+from ._tables import TABLES, archive_info, selected_tables
 
 
 def parser():
@@ -90,43 +88,21 @@ def parser():
 def execute(args):
     cmd = args.command
     if cmd == "doctor":
-        try:
-            dp.dera_user_agent()
-            contact = True
-        except ValueError:
-            contact = False
-        return {
-            "version": version("dera-pq"),
-            "field_counter": "rust" if _scan._count_rows else "python",
-            "data_dir": dp.dera_data_dir().resolve(),
-            "zip_dirs": {d: dp.dera_cache_dir(d).resolve() for d in TABLES},
-            "user_agent_configured": contact,
-        }
+        return dp.doctor()
     if cmd == "metadata":
         return dp.dera_file_metadata(Path(args.file).expanduser())
     if cmd == "available":
         return dp.available_dera_files(args.dataset, quiet=True)
     if cmd == "cached":
         return dp.cached_dera(args.dataset)
-    if cmd in {"inventory", "check"}:
-        periods = dp.local_dera_periods(
+    if cmd == "inventory":
+        return dp.local_dera_periods(
             args.dataset, args.data_dir, tables=args.tables
         )
-        if cmd == "inventory":
-            return periods
-
-        if not re.fullmatch(PERIOD[args.dataset], args.period):
-            raise ValueError(f"Invalid {args.dataset} period: {args.period}")
-        found = periods.filter(period=args.period)
-        if found.height:
-            return found.row(0, named=True)
-        return {
-            "period": args.period,
-            "complete": False,
-            "missing_tables": ", ".join(
-                selected_tables(args.dataset, args.tables)
-            ),
-        }
+    if cmd == "check":
+        return dp.check_dera(
+            args.period, args.dataset, args.data_dir, tables=args.tables
+        )
 
     name = Path(args.file).name if cmd == "convert" else args.file
     dataset, period = archive_info(name)

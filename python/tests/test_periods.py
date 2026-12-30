@@ -86,3 +86,34 @@ def test_notes_periods_and_revisions(tmp_path):
     write("cal", dera_source_file="2025_07_notes.zip")
     notes = dp.local_dera_periods("dera_notes", tmp_path)
     assert notes["file"][-1] is None and notes["last_modified_utc"][-1] is None
+
+
+def test_check_one_period(tmp_path, monkeypatch):
+    folder = tmp_path / "dera_notes"
+    folder.mkdir()
+    for period in ("2025_10", "2025_11"):
+        pq.write_table(
+            pa.table({"id": [1]}), folder / f"sub_notes_{period}.parquet"
+        )
+    (folder / "num_notes_2025_10.parquet").write_bytes(b"broken")
+    tables = ["sub_notes", "num_notes", "txt_notes"]
+    inventory = dp.local_dera_periods("dera_notes", tmp_path, tables=tables)
+    monkeypatch.setattr(
+        "pathlib.Path.glob", lambda *a: pytest.fail("scanned repository")
+    )
+    actual = dp.check_dera(
+        "2025_10", "dera_notes", tmp_path, tables=iter(tables)
+    )
+    assert actual == inventory.row(0, named=True)
+    assert actual["missing_tables"] == "txt_notes"
+    assert actual["unreadable_tables"] == "num_notes"
+    assert dp.check_dera(
+        "2025_11", "dera_notes", tmp_path, tables="sub_notes"
+    )["complete"]
+    absent = dp.check_dera("2025_12", "dera_notes", tmp_path, tables=tables)
+    assert not absent["complete"] and absent["n_tables"] == 0
+    assert absent["missing_tables"] == ", ".join(tables)
+    with pytest.raises(ValueError):
+        dp.check_dera("2025_10")
+    with pytest.raises(ValueError):
+        dp.check_dera("2025q1", "unknown")

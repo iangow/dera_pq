@@ -23,9 +23,33 @@ RAW_DATA_DIR=/Volumes/External/raw_data
 SEC_USER_AGENT="Jane Doe jane@example.com"
 ```
 
-Explicit arguments take priority over the nearest `.env` from the working
-directory up, then the process environment. Set `PYTHON_DOTENV_DISABLED=1`
-to skip `.env`. Reading local files needs no SEC contact.
+You can also set defaults for a single Python session. Use `doctor()`
+to inspect the effective paths and check whether a valid SEC contact is
+configured. It works offline and keeps the contact private.
+
+```python
+import dera_pq as dp
+
+dp.configure(
+    data_dir="~/pq_data",
+    raw_data_dir="/Volumes/External/raw_data",
+    user_agent="Jane Doe jane@example.com",
+)
+print(dp.doctor())
+print(dp.check_dera("2024q1", "dera_notes", tables="num_notes"))
+```
+
+Add `save=True` to the call to ask before saving the supplied settings to
+`.env` in the working directory. Answer `y` or `yes` to write the file.
+Other responses keep the settings in memory. Paths become absolute.
+`dp.reset_config()` clears session overrides and leaves saved settings intact.
+
+Explicit arguments take priority over session defaults, followed by the
+nearest `.env` from the working directory up and the process environment.
+Set `PYTHON_DOTENV_DISABLED=1` to skip reading `.env`. Reading local files
+needs no SEC contact.
+
+## Download one quarter
 
 ```python
 import dera_pq as dp

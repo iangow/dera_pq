@@ -102,32 +102,84 @@ def local_dera_periods(
             table, period = match.groups()
             periods.setdefault(period, {})[table] = path
 
-    rows = []
-    for period in sorted(periods, key=_start_month):
-        paths = periods[period]
-        metadata = {}
-        missing, unreadable = [], []
-        for table in tables:
-            if table not in paths:
-                missing.append(table)
-                continue
-            try:
-                metadata[table] = dera_file_metadata(paths[table])
-            except (OSError, ValueError, NotImplementedError):
-                unreadable.append(table)
-        complete = not missing and not unreadable
-        file, utc = None, None
-        if complete:
-            file, utc = _period_source(metadata, dataset, period)
-        rows.append(
-            (
-                period,
-                len(metadata),
-                complete,
-                file,
-                utc,
-                ", ".join(missing),
-                ", ".join(unreadable),
-            )
-        )
-    return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
+    rows = [
+        _period_row(dataset, period, tables, periods[period])
+        for period in sorted(periods, key=_start_month)
+    ]
+    return pl.DataFrame(rows, schema=_COLUMNS)
+
+
+def _period_row(dataset, period, tables, paths):
+    metadata = {}
+    missing, unreadable = [], []
+    for table in tables:
+        if table not in paths:
+            missing.append(table)
+            continue
+        try:
+            metadata[table] = dera_file_metadata(paths[table])
+        except (OSError, ValueError, NotImplementedError):
+            unreadable.append(table)
+    complete = not missing and not unreadable
+    file, utc = None, None
+    if complete:
+        file, utc = _period_source(metadata, dataset, period)
+    return {
+        "period": period,
+        "n_tables": len(metadata),
+        "complete": complete,
+        "file": file,
+        "last_modified_utc": utc,
+        "missing_tables": ", ".join(missing),
+        "unreadable_tables": ", ".join(unreadable),
+    }
+
+
+def check_dera(
+    period: str,
+    dataset: str = "dera",
+    data_dir: str | Path | None = None,
+    *,
+    tables: Names | None = None,
+) -> dict:
+    """Check one local period using only the requested Parquet footers.
+
+    Parameters
+    ----------
+    period : str
+        SEC source period such as ``2024q1`` or ``2025_10`` for monthly notes.
+    dataset : {"dera", "dera_notes"}
+        Use ``dera`` for statements or ``dera_notes`` for notes.
+    data_dir : str or Path, optional
+        Override the local Parquet root.
+    tables : str or iterable of str, optional
+        Check only these tables. Defaults to all tables in the data set.
+
+    Returns
+    -------
+    dict
+        The same fields as a row of ``local_dera_periods()``. An absent
+        period lists every requested table as missing. A complete result
+        means all requested footers are readable. No rows are scanned
+        and no SEC request is made.
+
+    Examples
+    --------
+    >>> import dera_pq as dp
+    >>> report = dp.check_dera("2024q1", "dera_notes", tables="num_notes")
+    """
+    if dataset not in TABLES:
+        raise ValueError("Expected 'dera' or 'dera_notes'")
+    if not isinstance(period, str) or not re.fullmatch(
+        PERIOD[dataset], period
+    ):
+        raise ValueError(f"Invalid {dataset} period: {period}")
+    tables = selected_tables(dataset, tables)
+    root = dera_data_dir(data_dir) / dataset
+    paths = {t: root / f"{t}_{period}.parquet" for t in tables}
+    return _period_row(
+        dataset,
+        period,
+        tables,
+        {t: p for t, p in paths.items() if p.is_file()},
+    )

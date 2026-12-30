@@ -5,7 +5,12 @@ Use `dera-pq doctor --json` to see the effective directories, contact status
 and field counter (rust or python) for streaming queries and automatic
 conversion. Both check every record.
 Never print the contact or the contents of .env.
-Python uses explicit arguments, then the nearest .env, then the environment.
+In Python, dp.doctor() and dp.check_dera("2024q1") run offline.
+Use dp.configure(data_dir=..., raw_data_dir=..., user_agent=...) for
+session defaults and dp.reset_config() to clear them. Only save=True asks
+to update .env in the working directory. Omit it in noninteractive code.
+Python uses explicit arguments, session defaults, the nearest .env and
+then the process environment, in that order.
 In R, existing environment settings take precedence over .env.
 
 ## Inspect local inputs first

@@ -2,6 +2,12 @@
 
 ## Reading and configuring data
 
+* In Python, use `doctor()` to inspect configuration without revealing the
+  SEC contact and `check_dera()` to check one local period. The CLI uses
+  the same functions. Set session defaults with `configure()` and clear
+  them with `reset_config()`. Pass `save=True` to request confirmation
+  before updating the working directory's `.env`.
+
 * Omit the local conversion time from Parquet metadata so rebuilding at
   a different time leaves the metadata unchanged. Both packages use the
   SEC ZIP's `last_modified_utc` to decide whether to update.

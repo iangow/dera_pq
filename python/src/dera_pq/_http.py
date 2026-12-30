@@ -25,8 +25,8 @@ def dera_user_agent(user_agent: str | None = None) -> str:
     Parameters
     ----------
     user_agent : str, optional
-        Explicit contact string. Otherwise use ``SEC_USER_AGENT`` in the
-        nearest ``.env``, then the process environment.
+        Explicit contact. Otherwise use the session default, then
+        ``SEC_USER_AGENT`` from the nearest ``.env`` or the environment.
 
     Returns
     -------
