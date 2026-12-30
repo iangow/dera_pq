@@ -12,6 +12,8 @@ import pyarrow.parquet as pq
 
 from ._scan import (
     ZONE,
+    _blocks,
+    _try_polars,
     arrow_batches,
     check_header,
     member_name,
@@ -63,10 +65,9 @@ def _repair_rows(source, target, width):
     return repaired
 
 
-def _note_batches(source, names, mode, block_size):
+def _note_batches(source, names, mode, block_size, *, rows=0):
     if not source.peek(1):
         return
-    rows = 0
     with arrow_batches(
         source, names, mode == "quoted", block_size=block_size
     ) as reader:
@@ -86,6 +87,27 @@ def _note_batches(source, names, mode, block_size):
                 frame = pl.DataFrame([_unquote_column(c, rows) for c in frame])
             rows += frame.height
             yield frame
+
+
+def _sink_batches(source, names, mode, block_size):
+    """Keep original line numbers when a block needs quote diagnostics."""
+    rows = 0
+    for block in _blocks(source, prefetch=True, block_size=block_size):
+        frame = _try_polars(block, names)
+        if frame is not None:
+            rows += frame.height
+            yield frame
+            continue
+
+        # A query can repair individual fields. For a repository, a stray
+        # quote must trigger a literal reread of the *whole* member, even
+        # if earlier batches have already been written to the staged file.
+        with io.BufferedReader(io.BytesIO(block)) as raw:
+            for frame in _note_batches(
+                raw, names, mode, block_size, rows=rows
+            ):
+                rows += frame.height
+                yield frame
 
 
 def _write(
@@ -203,7 +225,7 @@ def _write_notes(archive, table, output, metadata, sink, block_size):
                 with archive.open(inner) as source:
                     check_header(source.readline(), names, inner)
                     rows = _try_sink(
-                        _note_batches(source, names, mode, block_size),
+                        _sink_batches(source, names, mode, block_size),
                         output,
                         metadata,
                         spec,
@@ -254,6 +276,13 @@ class NoteMember:
             return block
         if not block.endswith(b"\n"):
             block += self.member.readline()
+        # The parser checks field counts. Handle stray quotes first, since
+        # they can silently join physical lines.
+        if self.member.name == "txt.tsv" and not unmatched_quote(block):
+            return block
+        return self.repair(block)
+
+    def repair(self, block):
         if self.tab_columns:
             names = self.tab_columns
             rows = block.count(b"\n") + int(not block.endswith(b"\n"))

@@ -421,13 +421,21 @@ def test_notes_input_block_sizes(tmp_path, monkeypatch, strategy):
     }
     archive = make_notes(tmp_path, rows)
     sizes = {}
-    original = _notes.arrow_batches
+    original = _notes._blocks if strategy == "auto" else _notes.arrow_batches
 
-    def record(source, *args, block_size):
+    def record(source, *args, block_size, **kwargs):
         sizes[source.name] = block_size
-        return original(source, *args, block_size=block_size)
+        return original(source, *args, block_size=block_size, **kwargs)
 
-    monkeypatch.setattr(_notes, "arrow_batches", record)
+    if strategy == "auto":
+        monkeypatch.setattr(_notes, "_blocks", record)
+
+        def no_retry(*args, **kwargs):
+            pytest.fail("Expected clean notes to use the shared Polars parser")
+
+        monkeypatch.setattr(_notes, "arrow_batches", no_retry)
+    else:
+        monkeypatch.setattr(_notes, "arrow_batches", record)
     dp.convert_dera_file(archive, tmp_path, strategy=strategy)
     assert sizes == {
         "cal.tsv": 8 << 20,
@@ -441,13 +449,38 @@ def test_notes_input_block_sizes(tmp_path, monkeypatch, strategy):
     }
 
 
+@pytest.mark.parametrize("table", ["sub", "num_notes"])
+def test_conversion_and_queries_share_parser(tmp_path, monkeypatch, table):
+    from dera_pq import _scan
+
+    archive = (
+        make_archive(tmp_path)
+        if table == "sub"
+        else make_notes(tmp_path, {table: [{"adsh": "a", "footnote": '"hi"'}]})
+    )
+    calls = []
+    parse = _scan._polars_block
+
+    def trace(data, names, columns):
+        calls.append((data, names))
+        return parse(data, names, columns)
+
+    monkeypatch.setattr(_scan, "_polars_block", trace)
+    file = dp.convert_dera_file(archive, tmp_path, tables=table)[table]
+    query = dp.read_dera_zip(archive, table=table, streaming=True)
+    assert len(calls) == 2 and calls[0] == calls[1]
+    assert_frame_equal(pl.read_parquet(file), query, check_exact=True)
+
+
 def test_sink_retries_entire_member_on_late_quote(tmp_path, monkeypatch):
     from dera_pq import _notes
 
+    quoted = '"This entire footnote was quoted in the original SEC file."'
     archive = make_notes(
         tmp_path,
         {
             "num_notes": [
+                {"footnote": quoted},
                 {"footnote": '"SBC" stands for share-based compensation.'},
                 {"footnote": '"open'},
                 {"footnote": 'end"'},
@@ -455,16 +488,9 @@ def test_sink_retries_entire_member_on_late_quote(tmp_path, monkeypatch):
             "cal_notes": [{"adsh": "second table"}],
         },
     )
-    original = _notes.arrow_batches
-
-    sizes = []
-
-    def single_rows(*args, block_size):
-        sizes.append(block_size)
-        with original(*args, block_size=block_size) as reader:
-            return reader.read_all().to_reader(max_chunksize=1)
-
-    monkeypatch.setattr(_notes, "arrow_batches", single_rows)
+    # Put the unmatched quote in a later block, after some rows have
+    # already been sent to the sink. The problem line is member-relative.
+    monkeypatch.setattr(_notes, "_SMALL_BLOCK_SIZE", 64)
     opened = []
     original_open = ZipFile.open
 
@@ -476,7 +502,6 @@ def test_sink_retries_entire_member_on_late_quote(tmp_path, monkeypatch):
     options = {"tables": ["cal_notes", "num_notes"], "last_modified": MODIFIED}
     actual = dp.convert_dera_file(archive, tmp_path, **options)
     assert opened == ["cal.tsv", "num.tsv", "num.tsv"]
-    assert sizes == [8 << 20] * 3
     expected = dp.convert_dera_file(
         archive, tmp_path / "old", strategy="memory", **options
     )
@@ -485,15 +510,18 @@ def test_sink_retries_entire_member_on_late_quote(tmp_path, monkeypatch):
     )
     meta = dp.dera_file_metadata(actual["num_notes"])
     assert meta["dera_parse_repairs"] == "quote-fallback"
-    assert meta["dera_initial_parse_problem_rows"] == "3"
+    assert meta["dera_initial_parse_problem_rows"] == "4"
     assert meta["dera_parse_problem_count"] == "0"
-    assert pl.read_parquet(actual["num_notes"])["footnote"][0].startswith(
-        '"SBC"'
-    )
+    assert pl.read_parquet(actual["num_notes"])["footnote"].to_list() == [
+        quoted,
+        '"SBC" stands for share-based compensation.',
+        '"open',
+        'end"',
+    ]
 
 
 @pytest.mark.parametrize("strategy", ["auto", "memory"])
-def test_large_note_record_retries_with_larger_blocks(
+def test_large_note_record_crosses_block_boundaries(
     tmp_path, monkeypatch, strategy
 ):
     from dera_pq import _notes
@@ -776,10 +804,7 @@ def test_zip_filter_uses_cleaned_keys(tmp_path, streaming):
     assert frame["value"].to_list() == ["XYZ", "ABC", "ignore"]
 
 
-@pytest.mark.parametrize("validate", [True, False])
-def test_stream_filters_before_converting_amounts(
-    tmp_path, monkeypatch, validate
-):
+def test_stream_filters_before_converting_amounts(tmp_path, monkeypatch):
     from dera_pq import _scan
 
     rows = [
@@ -798,10 +823,8 @@ def test_stream_filters_before_converting_amounts(
         return original(tokens)
 
     monkeypatch.setattr(_scan, "_as_double", trace)
-    monkeypatch.setattr(_scan, "_NUMERIC_CHUNK_SIZE", 48)
-    with dp.scan_dera_zip(
-        archive, table="num_notes", streaming=True, validate=validate
-    ) as notes:
+    monkeypatch.setattr(_scan, "_STREAM_BLOCK_SIZE", 48)
+    with dp.scan_dera_zip(archive, table="num_notes", streaming=True) as notes:
         amounts = (
             notes.filter(pl.col("tag") == "cost")
             .filter(pl.col("adsh") == "a", pl.col("qtrs") == 4)
@@ -812,7 +835,7 @@ def test_stream_filters_before_converting_amounts(
     assert converted == ["4.5", None]
 
 
-def test_stream_numeric_chunks_preserve_long_rows(tmp_path, monkeypatch):
+def test_stream_numeric_blocks_preserve_long_rows(tmp_path, monkeypatch):
     from dera_pq import _scan
 
     rows = [
@@ -821,12 +844,12 @@ def test_stream_numeric_chunks_preserve_long_rows(tmp_path, monkeypatch):
     ]
     archive = make_notes(tmp_path, {"num_notes": rows})
     expected = dp.read_dera_zip(archive, table="num_notes")
-    monkeypatch.setattr(_scan, "_NUMERIC_CHUNK_SIZE", 128)
+    monkeypatch.setattr(_scan, "_STREAM_BLOCK_SIZE", 128)
     actual = dp.read_dera_zip(archive, table="num_notes", streaming=True)
     assert_frame_equal(actual, expected, check_exact=True)
 
 
-def test_stream_numeric_chunks_check_filtered_rows(tmp_path, monkeypatch):
+def test_stream_numeric_blocks_check_filtered_rows(tmp_path, monkeypatch):
     from dera_pq import _scan
 
     path = tmp_path / "2024q1_notes.zip"
@@ -834,12 +857,90 @@ def test_stream_numeric_chunks_check_filtered_rows(tmp_path, monkeypatch):
     row = "a\tkeep" + "\t" * 14 + "\n"
     with ZipFile(path, "w") as z:
         z.writestr("num.tsv", header + "\n" + row * 20 + "b\tskip\n")
-    monkeypatch.setattr(_scan, "_NUMERIC_CHUNK_SIZE", 128)
+    monkeypatch.setattr(_scan, "_STREAM_BLOCK_SIZE", 128)
     with (
         dp.scan_dera_zip(path, table="num_notes", streaming=True) as notes,
         pytest.raises(ValueError, match="Cannot stream"),
     ):
         notes.filter(pl.col("tag") == "keep").select("value").collect()
+
+
+def test_stream_polars_preserves_tokens_and_projection(monkeypatch):
+    from dera_pq import _scan
+
+    def no_retry(*args, **kwargs):
+        pytest.fail("Regular blocks should only need Polars")
+
+    monkeypatch.setattr(_scan, "arrow_batches", no_retry)
+    block = b'a\t\t"one\ttwo"\r\nb\t\t"three ""words"""'
+    names = ["id", "blank", "text"]
+    frame = _scan._parse_block(block, names, ["text", "blank"])
+    assert frame.columns == ["text", "blank"]
+    assert frame.rows() == [("one\ttwo", ""), ('three "words"', "")]
+    assert _scan._parse_block(block, names, []).shape == (2, 0)
+
+
+@pytest.mark.parametrize("columns", [None, ["id"], []])
+def test_stream_detects_offsetting_width_errors(columns):
+    from dera_pq import _scan
+
+    # These rows have the right total number of tabs but the wrong widths.
+    block = b"a\t1\t2\nb\t3\nc\t4\t5\textra\n"
+    with pytest.raises(pa.ArrowInvalid, match="CSV parse error"):
+        _scan._parse_block(block, ["id", "x", "y"], columns)
+
+
+def test_stream_rechecks_repaired_numeric_quotes(tmp_path, monkeypatch):
+    from dera_pq._notes import NoteMember
+
+    # Simulate a repair that left the stray quote in the input.
+    monkeypatch.setattr(NoteMember, "repair", lambda self, block: block)
+    archive = make_notes(tmp_path, {"num_notes": [{"footnote": '"open'}]})
+    with pytest.raises(ValueError, match="Cannot stream") as error:
+        dp.read_dera_zip(archive, table="num_notes", streaming=True)
+    assert "Unmatched quote in numeric notes" in str(error.value.__cause__)
+
+
+def test_stream_rejects_quoted_newline():
+    from dera_pq import _scan
+
+    block = b'a\t"two\nlines"\n'
+    names = ["id", "text"]
+    with pytest.raises(ValueError, match="number of SEC records"):
+        _scan._parse_block(block, names, None)
+
+
+def test_stream_preserves_quotes_after_a_quoted_phrase(tmp_path):
+    # A 2014 Q2 numeric footnote begins with one quoted phrase and
+    # includes a second one later in the same field.
+    records = [
+        {"adsh": "a", "footnote": '"Assets" in Note 4 "Goodwill"'},
+        {"adsh": "b", "footnote": 'a "literal" quote'},
+    ]
+    path = make_notes(tmp_path, {"num_notes": records})
+    with dp.scan_dera_zip(path, table="num_notes", streaming=True) as data:
+        assert data.select("footnote", "adsh").collect().rows() == [
+            ('Assets in Note 4 "Goodwill"', "a"),
+            ('a "literal" quote', "b"),
+        ]
+        assert data.select(pl.len()).collect().item() == 2
+
+
+@pytest.mark.parametrize("suffix", [b"", b"\textra"])
+def test_stream_checks_unselected_fields(tmp_path, suffix):
+    # Projecting the first column must not hide a missing or extra field.
+    path = tmp_path / "2024q1.zip"
+    names = SPECS["num"]["columns"].split()
+    row = b"a" + b"\t" * (len(names) - 1)
+    bad = row + suffix if suffix else row[:-1]
+    with ZipFile(path, "w") as z:
+        header = "\t".join(names).encode()
+        z.writestr("num.txt", b"\n".join([header, row, bad]))
+    with (
+        dp.scan_dera_zip(path, table="num", streaming=True) as data,
+        pytest.raises(ValueError, match="Cannot stream"),
+    ):
+        data.select("adsh").collect()
 
 
 def test_streaming_is_lazy_and_reusable(tmp_path, monkeypatch):
@@ -908,19 +1009,55 @@ def test_quotes_inside_numeric_notes(tmp_path, streaming, monkeypatch):
     ]
 
 
+def test_stream_text_notes_retries_only_irregular_blocks(
+    tmp_path, monkeypatch
+):
+    from dera_pq._notes import NoteMember
+
+    # One record per block, including CRLF and an unterminated last row.
+    path = tmp_path / "2014q1_notes.zip"
+    names = NOTES_SPECS["txt_notes"]["columns"].split()
+    prefix = b"\t" * (len(names) - 1)
+    rows = [
+        b"a" + prefix + b'"long ' + b"x" * 4096 + b' ""text"""',
+        b"b" + prefix + b"extra\ttab",
+        b"c\tshort",
+        b"d" + prefix + b'"last"',
+    ]
+    with ZipFile(path, "w") as z:
+        header = "\t".join(names).encode()
+        z.writestr("txt.tsv", b"\r\n".join([header, *rows]))
+
+    repaired = []
+    repair = NoteMember.repair
+
+    def trace(self, block):
+        repaired.append(block[:1])
+        return repair(self, block)
+
+    monkeypatch.setattr(NoteMember, "repair", trace)
+    monkeypatch.setattr("dera_pq._scan._STREAM_BLOCK_SIZE", 8)
+    with dp.scan_dera_zip(path, table="txt_notes", streaming=True) as txt:
+        result = txt.select("adsh", "value").collect(engine="streaming")
+    assert result.rows() == [
+        ("a", "long " + "x" * 4096 + ' "text"'),
+        ("b", "extra tab"),
+        ("c", None),
+        ("d", "last"),
+    ]
+    assert repaired == [b"b", b"c"]
+
+
 def test_streaming_prevents_joined_lines(tmp_path):
     archive = make_notes(
         tmp_path,
         {"txt_notes": [{"value": '"open'}, {"value": 'closed"'}]},
     )
-    for validate in (True, False):
-        frame = dp.read_dera_zip(
-            archive, table="txt_notes", streaming=True, validate=validate
-        )
-        assert frame["value"].to_list() == ['"open', 'closed"']
+    frame = dp.read_dera_zip(archive, table="txt_notes", streaming=True)
+    assert frame["value"].to_list() == ['"open', 'closed"']
 
 
-def test_optional_streaming_validation(tmp_path, monkeypatch):
+def test_stream_always_validates_schema(tmp_path, monkeypatch):
     archive = make_archive(tmp_path)
     registrations = []
     register = pl.io.plugins.register_io_source
@@ -930,42 +1067,28 @@ def test_optional_streaming_validation(tmp_path, monkeypatch):
         return register(*args, **kwargs)
 
     monkeypatch.setattr(pl.io.plugins, "register_io_source", capture)
-    expected = dp.read_dera_zip(archive, table="sub", streaming=True)
-    with dp.scan_dera_zip(
-        archive, tables=["sub"], streaming=True, validate=False
-    ) as data:
-        assert_frame_equal(data["sub"].collect(), expected, check_exact=True)
-    assert registrations == [True, False]
+    dp.read_dera_zip(archive, table="sub", streaming=True)
+    assert registrations == [True]
 
+
+def test_stream_repairs_quotes_inside_a_field(tmp_path):
     # A quote inside a field can change tokens without merging rows.
     archive = make_notes(
         tmp_path, {"num_notes": [{"footnote": '"cost" and "fees'}]}
     )
-    for validate in (True, False):
-        frame = dp.read_dera_zip(
-            archive, table="num_notes", streaming=True, validate=validate
-        )
-        assert frame["footnote"].to_list() == ['"cost" and "fees']
+    frame = dp.read_dera_zip(archive, table="num_notes", streaming=True)
+    assert frame["footnote"].to_list() == ['"cost" and "fees']
 
 
-def test_no_validate_keeps_structure_checks(tmp_path):
-    archive = make_archive(tmp_path, broken=True)
-    with pytest.raises(ValueError, match="requires streaming"):
-        dp.read_dera_zip(archive, table="sub", validate=False)
-    with pytest.raises(TypeError, match="validate"):
-        dp.read_dera_zip(archive, table="sub", streaming=True, validate=None)
-    for table, message in [("pre", "columns"), ("tag", "streaming=False")]:
-        with pytest.raises(ValueError, match=message):
-            dp.read_dera_zip(
-                archive, table=table, streaming=True, validate=False
-            )
+def test_stream_rejects_duplicate_members(tmp_path):
+    archive = make_archive(tmp_path)
     with (
         ZipFile(archive, "a") as z,
         pytest.warns(UserWarning, match="Duplicate"),
     ):
         z.writestr("sub.txt", "duplicate")
     with pytest.raises(ValueError, match="exactly one"):
-        dp.read_dera_zip(archive, table="sub", streaming=True, validate=False)
+        dp.read_dera_zip(archive, table="sub", streaming=True)
 
 
 def test_streaming_header_only_and_bad_input(tmp_path):

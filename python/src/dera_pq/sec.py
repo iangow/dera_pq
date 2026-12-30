@@ -296,7 +296,6 @@ def scan_dera_sec(
     tables: Names | None = None,
     cache: bool | str | Path = False,
     user_agent: str | None = None,
-    validate: bool = True,
     last_modified_utc: str | None = None,
     on_complete: Callable[[dict], None] | None = None,
 ) -> Iterator[pl.LazyFrame | dict[str, pl.LazyFrame]]:
@@ -310,7 +309,8 @@ def scan_dera_sec(
     The reader requires HTTP partial responses from the same revision.
     It resumes interrupted member transfers and checks the CRC of every
     member read to the end. A limit may stop a transfer early. The reader
-    repairs unmatched opening quotes in notes and handles irregular tabs
+    checks field and record counts, numeric note quotes and batch schemas.
+    It repairs unmatched opening quotes in notes and handles irregular tabs
     in text, presentation and tag records before parsing. These repairs
     apply to individual fields. For exact note text, use ``update_dera()``
     and ``load_dera()`` so the converter can retry the entire member.
@@ -332,9 +332,6 @@ def scan_dera_sec(
         The default always uses the SEC.
     user_agent : str, optional
         Contact name and email. Defaults to ``SEC_USER_AGENT``.
-    validate : bool
-        Check physical records, numeric note quotes and batch schemas.
-        Leave enabled for new data. HTTP and ZIP checks always apply.
     last_modified_utc : str, optional
         Require this revision from ``available_dera_files()``. Without it
         each scan still checks that the ZIP has not changed mid-query.
@@ -357,17 +354,13 @@ def scan_dera_sec(
     """
     dataset, _ = archive_info(file)
     selection = _selection(dataset, table, tables)
-    if not isinstance(validate, bool):
-        raise TypeError("validate must be a boolean")
     if on_complete is not None and not callable(on_complete):
         raise TypeError("on_complete must be callable")
     with _open_sec(file, dataset, cache, user_agent, last_modified_utc) as (
         archive,
         local,
     ):
-        scans, stats = _streaming_frames(
-            local or archive, selection, table, validate
-        )
+        scans, stats = _streaming_frames(local or archive, selection, table)
         yield scans
     if on_complete is not None:
         on_complete(

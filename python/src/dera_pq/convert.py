@@ -18,8 +18,8 @@ import pyarrow.parquet as pq
 from ._cache import BASE, NOTES, http_iso, read_dcf
 from ._scan import (
     ZONE,
-    StatementScan,
     _blocks,
+    _try_polars,
     cast,
     check_header,
     clean,
@@ -174,17 +174,14 @@ def _write(frame, path, metadata):
 
 
 def _statement_batches(member, names, inner):
-    header = member.readline()
-    check_header(header, names, inner)
+    check_header(member.readline(), names, inner)
     for block in _blocks(member, prefetch=True):
-        data = header + block
-        scan = StatementScan(data, names, data.count(b"\t"))
-        try:
-            frame = scan.tokens().collect()
-        except pl.exceptions.ComputeError as exc:
-            raise _RetryParse from exc
-        lines = block.count(b"\n") + int(not block.endswith(b"\n"))
-        if frame.height != lines or not scan.regular(frame):
+        frame = _try_polars(block, names)
+        # The diagnostic statement reader skips entirely empty records.
+        if (
+            frame is None
+            or frame.select(pl.all_horizontal(pl.all() == "").any()).item()
+        ):
             raise _RetryParse
         yield frame
 
@@ -383,9 +380,12 @@ def convert_dera_file(
     This operation works offline. Only selected tables are replaced.
     Each selected table retains all its rows and columns.
 
-    The default streams checked batches into a temporary Parquet file.
-    If a batch needs repairs, conversion discards that output and rereads
-    the member with full parsing diagnostics. ZIP and I/O errors propagate.
+    The default uses the same checked Polars parser as streaming ZIP and
+    SEC queries. It writes batches to a temporary Parquet file. If a table
+    needs repair, conversion discards that output and rereads the entire
+    member with diagnostics. For example, a late unmatched quote in notes
+    can require preserving literal quotes in earlier rows. ZIP and I/O
+    errors propagate.
 
     Parameters
     ----------

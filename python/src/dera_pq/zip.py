@@ -68,14 +68,14 @@ def _copy_notes(source, path, names, table, repair):
     return "literal"
 
 
-def _scan_table(archive, table, folder=None, *, validate=True):
+def _scan_table(archive, table, folder=None):
     notes = table in NOTES_SPECS
     spec = (NOTES_SPECS if notes else SPECS)[table]
     names = spec["columns"].split()
     types = dict(zip(names, spec["col_types"], strict=True))
     unquote = False
     if folder is None:
-        scan = stream_tokens(archive, table, names, validate=validate)
+        scan = stream_tokens(archive, table, names)
     elif notes:
         member = member_name(archive, table)
         path = folder / member
@@ -160,12 +160,9 @@ class _StreamingArchive:
                 self.repairs[key] += value
 
 
-def _streaming_frames(archive, selection, table, validate):
+def _streaming_frames(archive, selection, table):
     source = _StreamingArchive(archive)
-    frames = {
-        name: _scan_table(source, name, validate=validate)
-        for name in selection
-    }
+    frames = {name: _scan_table(source, name) for name in selection}
     return (frames[selection[0]] if table is not None else frames), source
 
 
@@ -176,7 +173,6 @@ def scan_dera_zip(
     table: Names | None = None,
     tables: Names | None = None,
     streaming: bool = False,
-    validate: bool = True,
 ) -> Iterator[pl.LazyFrame | dict[str, pl.LazyFrame]]:
     """Scan selected tables from a local ZIP with Polars.
 
@@ -206,12 +202,8 @@ def scan_dera_zip(
         this can yield different quotation marks from the converter's
         whole-table retry. The default extracts each member once
         for reuse and supports additional statement repairs.
-    validate : bool
-        With ``streaming=True``, check the parsed row count against physical
-        lines, detect unmatched quotes in numeric notes and verify each
-        Polars batch schema. Set ``validate=False`` only to repeat a query
-        on the same validated files. Malformed records could otherwise
-        merge silently. Member, header and CSV parsing checks still apply.
+        Streaming checks field and record counts, numeric note quotes
+        and the column names and types of every batch.
 
     Returns
     -------
@@ -229,10 +221,6 @@ def scan_dera_zip(
     >>> with dp.scan_dera_zip("2024q1.zip", tables=["sub", "num"]) as data:
     ...     facts = data["num"].select("adsh", "tag", "value").collect()
     """
-    if not isinstance(validate, bool):
-        raise TypeError("validate must be a boolean")
-    if not streaming and not validate:
-        raise ValueError("validate=False requires streaming=True")
     path = Path(file).expanduser()
     dataset, _ = archive_info(path.name)
     selection = _selection(dataset, table, tables)
@@ -240,7 +228,7 @@ def scan_dera_zip(
         path = dera_cache_dir(dataset) / path
     if streaming:
         with ZipFile(path) as archive:
-            frames, _ = _streaming_frames(archive, selection, table, validate)
+            frames, _ = _streaming_frames(archive, selection, table)
             yield frames
         return
     with TemporaryDirectory() as tmp:
@@ -269,7 +257,6 @@ def read_dera_zip(
     table: Names | None = None,
     tables: Names | None = None,
     streaming: bool = False,
-    validate: bool = True,
 ) -> pl.DataFrame | dict[str, pl.DataFrame]:
     """Read selected tables from a local SEC ZIP into Polars DataFrames.
 
@@ -286,10 +273,8 @@ def read_dera_zip(
     streaming : bool
         Decompress in batches without temporary files. The returned
         DataFrames still need to fit into memory.
-    validate : bool
-        With ``streaming=True``, check record counts, numeric note quotes
-        and batch schemas. Only disable these checks for unchanged inputs
-        previously checked with ``scan_dera_zip()`` or ``read_dera_zip()``.
+        Streaming checks field and record counts, numeric note quotes
+        and the column names and types of every batch.
 
     Returns
     -------
@@ -306,7 +291,6 @@ def read_dera_zip(
         table=table,
         tables=tables,
         streaming=streaming,
-        validate=validate,
     ) as scans:
         if isinstance(scans, pl.LazyFrame):
             return scans.collect(engine="streaming")
