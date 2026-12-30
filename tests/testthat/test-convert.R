@@ -217,6 +217,28 @@ test_that("stray quotes cannot silently join consecutive notes records", {
   expect_equal(meta$dera_parse_problem_count, "0")
 })
 
+test_that("quote-only diagnostics include later records and columns", {
+  skip_if(Sys.which("zip") == "")
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c("id\tlabel\tdoc", '1\tordinary\t"first', '2\tother\tend"',
+      '3\t"balanced"\ttext', '4\t"later\ttext', '5\tend"\tmore'),
+    "tag.tsv"
+  )
+  utils::zip("source.zip", "tag.tsv", flags = "-q")
+  spec <- table_spec("tag.tsv", "ccc", fallback_quote = "", repair_tabs = TRUE)
+  df <- read_zip_table("source.zip", spec)
+  problems <- attr(df, "dera_initial_parse_problems")
+  expect_equal(problems$row, c(2L, 5L))
+  expect_equal(problems$col, c(3L, 2L))
+  expect_equal(df$label[3:4], c('"balanced"', '"later'))
+  meta <- .parsing_metadata(df, "tag_notes", "tag.tsv")
+  expect_equal(meta$dera_initial_parse_problem_count, "2")
+  expect_equal(meta$dera_initial_parse_problem_rows, "2,5")
+  expect_equal(meta$dera_parse_repairs, "quote-fallback")
+  expect_equal(meta$dera_parse_problem_count, "0")
+})
+
 test_that("tabs hidden by a stray quote are repaired after splitting records", {
   skip_if(Sys.which("zip") == "")
   withr::local_dir(withr::local_tempdir())
@@ -230,8 +252,30 @@ test_that("tabs hidden by a stray quote are repaired after splitting records", {
   expect_warning(df <- read_zip_table("source.zip", spec), NA)
   expect_equal(df$id, as.character(1:4))
   expect_equal(df$value, c('"LIBOR', "a b", "c d", 'end"'))
+  meta <- .parsing_metadata(df, "txt_notes", "txt.tsv")
+  expect_equal(meta$dera_initial_parse_problem_count, "3")
+  expect_equal(meta$dera_initial_parse_problem_rows, "2,3,4")
   expect_equal(attr(df, "dera_parse_repairs"), c("quote-fallback", "tab-repair"))
   expect_equal(nrow(attr(df, "dera_parse_problems")), 0)
+})
+
+test_that("mixed notes problems use physical lines, including the header", {
+  skip_if(Sys.which("zip") == "")
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c("id\tvalue", "1\ta\tb", '2\t"LIBOR', "3\tmiddle", '4\tend"',
+      "5\tc\td", '6\t"balanced"', '7\t"second', '8\tclose"', "9\te\tf"),
+    "txt.tsv"
+  )
+  utils::zip("source.zip", "txt.tsv", flags = "-q")
+  spec <- table_spec("txt.tsv", "cc", fallback_quote = "", repair_tabs = TRUE)
+  df <- read_zip_table("source.zip", spec)
+  expect_equal(df$id, as.character(1:9))
+  meta <- .parsing_metadata(df, "txt_notes", "txt.tsv")
+  expect_equal(meta$dera_initial_parse_problem_count, "5")
+  expect_equal(meta$dera_initial_parse_problem_rows, "2,3,6,8,10")
+  expect_equal(meta$dera_parse_repairs, "quote-fallback,tab-repair")
+  expect_equal(meta$dera_parse_problem_count, "0")
 })
 
 test_that("numeric notes preserve large whole values and report invalid ones", {

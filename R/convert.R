@@ -71,20 +71,29 @@ parse_sec_raw_datetime <- function(x) {
   lubridate::ymd_hms(x, tz = sec_raw_datetime_tz)
 }
 
-# Notes have one record per physical line. A stray quote can silently join
-# many records. Only the first such field has a reliable source row number.
-.first_joined_record <- function(df, source) {
-  first <- vapply(df, function(x) {
-    if (!is.character(x)) return(NA_integer_)
-    grep("\n", x, fixed = TRUE, useBytes = TRUE)[1L]
-  }, integer(1))
-  col <- unname(which.min(first))
-  if (!length(col)) return(NULL)
+# A quoted field spanning physical lines can silently absorb later records.
+# Its presence triggers a retry. Only the literal reread has reliable rows.
+.has_joined_record <- function(df) {
+  any(vapply(df, function(x) {
+    is.character(x) && any(grepl("\n", x, fixed = TRUE, useBytes = TRUE))
+  }, logical(1)))
+}
 
-  tibble::tibble(
-    row = first[[col]] + 1L, col = col, expected = "one record per line",
-    actual = "embedded newline", file = source
-  )
+# After a literal reread, every row corresponds to one physical line.
+# Look only at fields beginning with a quote. Doubled quotes are balanced.
+.literal_quote_problems <- function(df, source) {
+  dplyr::bind_rows(lapply(seq_along(df), function(col) {
+    x <- df[[col]]
+    if (!is.character(x)) return(NULL)
+    i <- which(startsWith(x, '"'))
+    if (!length(i)) return(NULL)
+    odd <- stringr::str_count(x[i], stringr::fixed('"')) %% 2L == 1L
+    if (!any(odd)) return(NULL)
+    tibble::tibble(
+      row = i[odd] + 1L, col = col, expected = "balanced quotes",
+      actual = "unmatched opening quote", file = source
+    )
+  }))
 }
 
 read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
@@ -95,16 +104,10 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
   )
   initial_problems <- parsed$problems
   repairs <- character()
-  joined <- NULL
-  if (!is.null(spec$fallback_quote)) {
-    joined <- .first_joined_record(parsed$df, spec$source)
-    if (!is.null(joined)) {
-      initial_problems <- dplyr::bind_rows(initial_problems, joined)
-      parsed$df <- NULL
-    }
-  }
+  joined <- !is.null(spec$fallback_quote) && .has_joined_record(parsed$df)
+  if (joined) parsed$df <- NULL
 
-  if (nrow(initial_problems) > 0 && !is.null(spec$fallback_quote)) {
+  if (!is.null(spec$fallback_quote) && (joined || nrow(initial_problems) > 0)) {
     fallback_spec <- spec
     fallback_spec$quote <- spec$fallback_quote
     parsed_fallback <- .read_zip_table_once(
@@ -113,8 +116,9 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
     )
     # A literal read may expose extra tabs that were hidden in a merged
     # record. Keep the separate records and let tab repair handle them.
-    if (!is.null(joined) || nrow(parsed_fallback$problems) <= nrow(parsed$problems)) {
+    if (joined || nrow(parsed_fallback$problems) <= nrow(parsed$problems)) {
       parsed <- parsed_fallback
+      initial_problems <- parsed$problems
       repairs <- c(repairs, "quote-fallback")
     }
   }
@@ -133,6 +137,14 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
       parsed <- parsed_repaired
       repairs <- union(repairs, "tab-repair")
     }
+  }
+
+  if ("quote-fallback" %in% repairs) {
+    # Count every unmatched field, even if the first read joined several
+    # records or emitted multiple warnings for the same opening quote.
+    quotes <- .literal_quote_problems(parsed$df, spec$source)
+    initial_problems <- dplyr::bind_rows(initial_problems, quotes)
+    initial_problems <- initial_problems[order(initial_problems$row), ]
   }
 
   df <- parsed$df

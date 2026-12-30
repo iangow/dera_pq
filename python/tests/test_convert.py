@@ -313,16 +313,22 @@ def make_notes(tmp_path, rows):
 
 
 @pytest.mark.skipif(not shutil.which("Rscript"), reason="Rscript unavailable")
-def test_r_notes_recover_rows_and_exact_amounts(tmp_path):
+@pytest.mark.parametrize("middle", ["another filing", "another\tfiling"])
+def test_r_notes_recover_rows_and_exact_amounts(tmp_path, middle):
     records = {
         "num_notes": [
             {"adsh": "a", "footnote": '"open', "value": "68184366818436.0000"},
             {"adsh": "b", "value": "34038701741490.0000"},
             {"adsh": "c", "footnote": 'end"'},
         ],
+        "tag_notes": [
+            {"tag": "a", "doc": '"first'},
+            {"tag": "b", "doc": 'end"'},
+            {"tag": "c", "tlabel": '"next'},
+        ],
         "txt_notes": [
             {"adsh": "a", "value": '"LIBOR'},
-            {"adsh": "b", "value": "another filing"},
+            {"adsh": "b", "value": middle},
             {"adsh": "c", "value": 'end"'},
         ],
     }
@@ -343,16 +349,75 @@ def test_r_notes_recover_rows_and_exact_amounts(tmp_path):
     paths = dp.convert_dera_file(
         archive, tmp_path / "py", tables=records, last_modified=MODIFIED
     )
-    for path in paths.values():
+    for table, path in paths.items():
         reference = tmp_path / "R" / "dera_notes" / path.name
         actual = pl.read_parquet(path)
-        assert actual["adsh"].to_list() == ["a", "b", "c"]
+        key = "tag" if table == "tag_notes" else "adsh"
+        assert actual[key].to_list() == ["a", "b", "c"]
         assert_frame_equal(
             pl.read_parquet(reference), actual, check_exact=True
         )
+        streamed = dp.read_dera_zip(archive, table=table, streaming=True)
+        assert_frame_equal(streamed, actual, check_exact=True)
         left, right = map(dp.dera_file_metadata, (reference, path))
         assert "dera_converted_at_utc" not in right
         assert left == right
+        if table == "tag_notes":
+            assert right["dera_initial_parse_problem_rows"] == "2,4"
+        if table == "txt_notes" and "\t" in middle:
+            assert right["dera_initial_parse_problem_rows"] == "2,3"
+
+
+@pytest.mark.parametrize("strategy", ["auto", "memory"])
+def test_quote_only_diagnostics_span_batches(tmp_path, monkeypatch, strategy):
+    # More than 50 issues spread across columns and several input batches.
+    monkeypatch.setattr("dera_pq._notes._SMALL_BLOCK_SIZE", 128)
+    records = [
+        {"tag": str(i), "doc" if i % 2 else "tlabel": '"open'}
+        for i in range(1, 54)
+    ]
+    records.insert(2, {"tag": "ok", "doc": '"a ""balanced"" phrase"'})
+    archive = make_notes(tmp_path, {"tag_notes": records})
+    path = dp.convert_dera_file(
+        archive, tmp_path, tables="tag_notes", strategy=strategy
+    )["tag_notes"]
+    meta = dp.dera_file_metadata(path)
+    assert meta["dera_parse_repairs"] == "quote-fallback"
+    assert meta["dera_parse_problem_count"] == "0"
+    assert meta["dera_initial_parse_problem_count"] == "53"
+    assert meta["dera_initial_parse_problem_rows"] == ",".join(
+        str(i) for i in range(2, 53) if i != 4
+    )
+    assert pl.read_parquet(path)["doc"][2] == '"a ""balanced"" phrase"'
+
+
+@pytest.mark.parametrize("strategy", ["auto", "memory"])
+def test_mixed_note_problems_use_physical_lines(tmp_path, strategy):
+    values = [
+        "a\tb",
+        '"LIBOR',
+        "middle",
+        'end"',
+        "c\td",
+        '"balanced"',
+        '"second',
+        'close"',
+        "e\tf",
+    ]
+    archive = make_notes(
+        tmp_path, {"txt_notes": [{"value": v} for v in values]}
+    )
+    path = dp.convert_dera_file(
+        archive, tmp_path, tables="txt_notes", strategy=strategy
+    )["txt_notes"]
+    meta = dp.dera_file_metadata(path)
+    assert meta["dera_initial_parse_problem_count"] == "5"
+    assert meta["dera_initial_parse_problem_rows"] == "2,3,6,8,10"
+    assert meta["dera_parse_repairs"] == "quote-fallback,tab-repair"
+    assert meta["dera_parse_problem_count"] == "0"
+    assert pl.read_parquet(path)["value"].to_list() == [
+        v.replace("\t", " ") for v in values
+    ]
 
 
 def test_sink_keeps_arrow_schema_and_diagnostics(tmp_path, monkeypatch):

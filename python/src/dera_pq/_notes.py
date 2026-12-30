@@ -30,17 +30,34 @@ class _UnmatchedQuote(Exception):
     """The member needs to be read with literal quotes."""
 
 
-def _unquote_column(column, offset=None):
-    # Interpret quotes within individual fields. Stray quotes in notes
-    # must never absorb later SEC records.
+def _quoted_fields(column):
     indices = column.str.starts_with('"').arg_true()
     if not len(indices):
-        return column
+        return None
     values = column.gather(indices)
     odd = values.str.count_matches('"') % 2 == 1
+    return indices, values, odd
+
+
+def _literal_quote_rows(frame, offset):
+    """Locate unmatched opening quotes after restoring physical records."""
+    for column in frame:
+        quoted = _quoted_fields(column)
+        if quoted is not None:
+            indices, _, odd = quoted
+            yield from (indices.filter(odd) + offset + 2).to_list()
+
+
+def _unquote_column(column, *, strict=False):
+    # Interpret quotes within individual fields. Stray quotes in notes
+    # must never absorb later SEC records.
+    quoted = _quoted_fields(column)
+    if quoted is None:
+        return column
+    indices, values, odd = quoted
     if odd.any():
-        if offset is not None:
-            raise _UnmatchedQuote((indices.filter(odd) + offset + 2).to_list())
+        if strict:
+            raise _UnmatchedQuote
         # A lazy scan cannot restart a query after returning a batch.
         # Keep malformed fields literal.
         indices = indices.filter(~odd)
@@ -65,7 +82,7 @@ def _repair_rows(source, target, width):
     return repaired
 
 
-def _note_batches(source, names, mode, block_size, *, rows=0):
+def _note_batches(source, names, mode, block_size):
     if not source.peek(1):
         return
     with arrow_batches(
@@ -80,22 +97,19 @@ def _note_batches(source, names, mode, block_size, *, rows=0):
                     )
                 ).to_series()
                 if joined.any():
-                    raise _UnmatchedQuote(
-                        (joined.arg_true() + rows + 2).to_list()
-                    )
+                    raise _UnmatchedQuote
             elif mode == "fields":
-                frame = pl.DataFrame([_unquote_column(c, rows) for c in frame])
-            rows += frame.height
+                frame = pl.DataFrame(
+                    [_unquote_column(c, strict=True) for c in frame]
+                )
             yield frame
 
 
 def _sink_batches(source, names, mode, block_size):
-    """Keep original line numbers when a block needs quote diagnostics."""
-    rows = 0
+    """Parse regular blocks with Polars and diagnose ambiguous ones."""
     for block in _blocks(source, prefetch=True, block_size=block_size):
         frame = _try_polars(block, names)
         if frame is not None:
-            rows += frame.height
             yield frame
             continue
 
@@ -103,11 +117,7 @@ def _sink_batches(source, names, mode, block_size):
         # quote must trigger a literal reread of the *whole* member, even
         # if earlier batches have already been written to the staged file.
         with io.BufferedReader(io.BytesIO(block)) as raw:
-            for frame in _note_batches(
-                raw, names, mode, block_size, rows=rows
-            ):
-                rows += frame.height
-                yield frame
+            yield from _note_batches(raw, names, mode, block_size)
 
 
 def _write(
@@ -119,7 +129,6 @@ def _write(
     *,
     mode="fields",
     repair=False,
-    initial=(),
 ):
     spec = NOTES_SPECS[table]
     names = spec["columns"].split()
@@ -128,13 +137,13 @@ def _write(
     problems = []
     repairs = ["quote-fallback"] if mode == "literal" else []
     rows = 0
+    initial = []
     with ExitStack() as stack:
         if repair:
             fixed = stack.enter_context(tempfile.TemporaryFile())
-            repaired = _repair_rows(source, fixed, len(names))
+            initial = _repair_rows(source, fixed, len(names))
             source = fixed
-            if repaired:
-                initial = repaired
+            if initial:
                 repairs.append("tab-repair")
 
         empty = pl.DataFrame(schema=dict.fromkeys(names, pl.String))
@@ -160,6 +169,10 @@ def _write(
                 )
             )
         for frame in _note_batches(source, names, mode, block_size):
+            # Only the literal reread visits every physical record, including
+            # quotes in later blocks or columns after the first failure.
+            if mode == "literal":
+                initial.extend(_literal_quote_rows(frame, rows))
             issues = []
             frame = _type_frame(frame, spec, issues, table, filename)
             if "datetime_cols" in spec:
@@ -169,7 +182,7 @@ def _write(
             problems.extend(rows + i for i in issues)
             rows += frame.height
 
-        first = sorted(problems + list(initial))
+        first = sorted(problems + initial)
         metadata.update(
             dera_parse_problem_count=str(len(problems)),
             dera_parse_problem_rows=",".join(map(str, sorted(problems)[:50])),
@@ -214,7 +227,6 @@ def _write_notes(archive, table, output, metadata, sink, block_size):
     }
     # A quoted tab can be part of a field (e.g. a dimension label).
     # Try CSV quoting for those rows before repairing malformed records.
-    initial = ()
     modes = ("quoted",) if table == "dim_notes" else ("fields", "quoted")
     for mode in modes:
         try:
@@ -239,8 +251,7 @@ def _write_notes(archive, table, output, metadata, sink, block_size):
                 return _write(
                     source, output, table, fields, block_size, mode=mode
                 )
-        except _UnmatchedQuote as exc:
-            initial = exc.args[0]
+        except _UnmatchedQuote:
             break
         except pa.ArrowInvalid as exc:
             if "CSV parse error" not in str(exc):
@@ -254,7 +265,6 @@ def _write_notes(archive, table, output, metadata, sink, block_size):
             block_size,
             mode="literal",
             repair=bool(NOTES_SPECS[table].get("repair_tabs")),
-            initial=initial,
         )
 
 
