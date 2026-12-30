@@ -1,0 +1,40 @@
+# SEC DERA financial statements
+
+Use `dera-pq guide` or `python -m dera_pq guide` offline. The CLI never prompts.
+Use `dera-pq doctor --json` to see the effective directories and whether a
+contact is configured. Never print the contact or the contents of .env.
+Python uses explicit arguments, then the nearest .env, then the environment.
+In R, existing environment settings take precedence over .env.
+
+## Inspect local inputs first
+
+- `dera-pq inventory --json` lists local statement periods.
+- `dera-pq check 2024q1 --dataset dera_notes --table num_notes --json`
+  checks Parquet footers. Exit 0 means complete, 1 missing or unreadable,
+  2 an error. A readable footer does not establish freshness or row counts.
+- `dera-pq metadata PATH --json` shows the SEC source and revision.
+- `dera-pq cached --dataset dera_notes --json` lists ZIPs without contacting
+  the SEC. `available` queries the SEC and requires SEC_USER_AGENT.
+- In Python use `dp.load_dera("sub", "2024q1")` after `import dera_pq as dp`.
+  It returns a Polars LazyFrame. R's `dera.pq::load_dera` returns Arrow.
+  `sub` means filings in financial statements, not the submissions dataset.
+
+## Acquire only the requested data
+
+- DATA_DIR is the Parquet root (default working directory). RAW_DATA_DIR is
+  the ZIP root. Statement and notes subdirectories are dera and dera_notes.
+- Preview destinations with `dera-pq update 2024q1_notes.zip --table num_notes
+  --source sec --dry-run --json`. Remove --dry-run to refresh only that table.
+  Use --force after a parser fix. Normal updates compare SEC revisions.
+- The default source zip maintains the shared full-ZIP cache. --source sec
+  reads requested members, reusing matching ZIPs unless --no-cache is set.
+- Use --archive on convert or update to save previous Parquet files under
+  archive/ by SEC revision. Identical bytes reuse a copy. On download or
+  update, --archive also keeps any replaced cached ZIP and sidecar.
+- `dera-pq convert PATH --table sub` reconverts a local ZIP offline.
+  Use --data-dir for test outputs. Avoid replacing production data for tests.
+- For a one-off query, collect inside `with dp.scan_dera_sec("2024q1.zip",
+  table="sub", cache=True) as sub:`. This checks the live directory.
+  Use `dp.scan_dera_zip` for offline reads. Repeated scans can repeat transfers.
+- A filtered extract is not a complete table. Keep it outside the managed
+  repository. Never schedule an unrestricted historical refresh by accident.

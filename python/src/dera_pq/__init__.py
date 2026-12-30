@@ -1,5 +1,39 @@
-"""Local SEC DERA Financial Statement Data Sets."""
+"""Download SEC DERA archives and convert financial statements to Parquet."""
 
+from ._cache import dera_cache_dir
+from ._http import dera_user_agent
+from ._settings import dera_data_dir
 from .convert import convert_dera_file, dera_file_metadata
+from .download import (
+    available_dera,
+    available_dera_files,
+    available_dera_notes,
+    cached_dera,
+    download_dera_file,
+    update_dera,
+    update_dera_file,
+)
+from .load import load_dera
+from .periods import local_dera_periods
+from .sec import scan_dera_sec
+from .zip import read_dera_zip, scan_dera_zip
 
-__all__ = ["convert_dera_file", "dera_file_metadata"]
+__all__ = [
+    "available_dera",
+    "available_dera_files",
+    "available_dera_notes",
+    "cached_dera",
+    "convert_dera_file",
+    "dera_cache_dir",
+    "dera_data_dir",
+    "dera_file_metadata",
+    "dera_user_agent",
+    "download_dera_file",
+    "load_dera",
+    "local_dera_periods",
+    "read_dera_zip",
+    "scan_dera_sec",
+    "scan_dera_zip",
+    "update_dera",
+    "update_dera_file",
+]

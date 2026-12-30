@@ -1,15 +1,11 @@
-"""Convert one local quarterly archive. No network or R installation required."""
+"""Convert one local statement or notes archive. No network or R installation required."""
 
-import csv
-import io
-import json
-import os
-import re
+import base64
+import shutil
 import tempfile
 import warnings
-from contextlib import nullcontext
+from contextlib import closing, nullcontext
 from datetime import UTC, datetime
-from importlib.resources import files
 from pathlib import Path
 from time import perf_counter
 from typing import Literal
@@ -19,228 +15,123 @@ import polars as pl
 import pyarrow as pa
 import pyarrow.parquet as pq
 
-SPECS = json.loads(files(__package__).joinpath("schema.json").read_text())
-ZONE = "America/New_York"
-BASE = "https://www.sec.gov/files/dera/data/financial-statement-data-sets/"
-Strategy = Literal["memory", "tempfile"]
+from ._cache import BASE, NOTES, http_iso, read_dcf
+from ._scan import (
+    ZONE,
+    StatementScan,
+    _blocks,
+    cast,
+    check_header,
+    clean,
+    date_exprs,
+    member_name,
+    scan_statement,
+)
+from ._settings import dera_data_dir
+from ._tables import SPECS, TABLES, Names, archive_info, conversion_tables
+
+Strategy = Literal["auto", "memory", "tempfile"]
+
+
+class _RetryParse(Exception):
+    """Reopen this member with full diagnostics before promoting any files."""
 
 
 def dera_file_metadata(path: str | Path) -> dict[str, str]:
-    """Read Arrow schema metadata, including both SEC revision fields."""
+    """Read SEC source and revision metadata from a Parquet file.
+
+    Parameters
+    ----------
+    path : str or Path
+        Path to a Parquet file produced by either package.
+
+    Returns
+    -------
+    dict
+        Arrow schema metadata as strings, excluding the R serialization.
+        ``dera_source_file`` and ``dera_source_url`` identify the SEC ZIP.
+        ``dera_source_table`` and ``dera_source_inner_file`` identify its
+        contents. ``last_modified`` is the ZIP's HTTP date when known and
+        ``last_modified_utc`` its UTC equivalent. Use ``local_dera_periods()``
+        to check the revision across tables.
+
+    Examples
+    --------
+    >>> import dera_pq as dp
+    >>> meta = dp.dera_file_metadata("dera/sub_2024q1.parquet")
+    """
     metadata = pq.read_schema(path).metadata or {}
     return {k.decode(): v.decode() for k, v in metadata.items() if k != b"r"}
 
 
 def _metadata(path, modified):
+    dataset, _ = archive_info(path.name)
+    url = (NOTES if dataset == "dera_notes" else BASE) + path.name
     if modified is None:
-        # Read the R cache's DCF sidecar. Local mtime is not the SEC revision.
-        sidecar = path.with_suffix(".zip.dcf")
-        if sidecar.is_file():
-            # write.dcf wraps long values (including the SEC URL) onto
-            # indented continuation lines. read.dcf joins them with spaces.
-            record = re.sub(r"\n[ \t]+", " ", sidecar.read_text())
-            fields = dict(
-                line.split(":", 1)
-                for line in record.splitlines()
-                if ":" in line and not line.startswith((" ", "\t"))
-            )
-            if fields.get("URL", "").strip() == BASE + path.name:
-                modified = fields.get("Last-Modified", "").strip()
-    iso = ""
-    if modified:
-        try:
-            dt = datetime.strptime(modified, "%a, %d %b %Y %H:%M:%S GMT")
-            iso = dt.replace(tzinfo=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-        except ValueError:
-            pass
+        fields = read_dcf(path)
+        if fields.get("URL") == url:
+            modified = fields.get("Last-Modified")
     return {
-        "dera_dataset": "dera",
+        "dera_dataset": dataset,
         "dera_source_file": path.name,
-        "dera_source_url": BASE + path.name,
+        "dera_source_url": url,
         "last_modified": modified or "",
-        "last_modified_utc": iso,
+        "last_modified_utc": http_iso(modified),
     }
 
 
-def _ragged(source, columns):
-    # Like readr, pad short records and keep excess fields in the last
-    # column, including their tabs. Do not apply the notes-only tab repair.
-    stream = (
-        source.open("rb") if isinstance(source, Path) else io.BytesIO(source)
-    )
-    problems = []
-    width = len(columns)
-
-    # Recheck quoted records for a missing closing quote. The permissive
-    # reader retains the remainder of the input as one field, like readr.
-    current = []
-
-    def lines(text):
-        for line in text:
-            current.append(line)
-            yield line
-
-    def records(reader):
-        next(reader)
-        current.clear()
-        number = 1
-        for row in reader:
-            if not any(field.strip(" \t") for field in row):
-                current.clear()
-                continue
-            number += 1
-            if len(row) != width:
-                problems.append(number)
-                if len(row) > width:
-                    row[width - 1 :] = ["\t".join(row[width - 1 :])]
-                else:
-                    row.extend([""] * (width - len(row)))
-            yield row
-            if current and (len(current) > 1 or '"' in current[0]):
-                try:
-                    next(
-                        csv.reader(
-                            current,
-                            delimiter="\t",
-                            skipinitialspace=True,
-                            strict=True,
-                        )
-                    )
-                except csv.Error as e:
-                    if "unexpected end" in str(e):
-                        problems.append(number)
-            current.clear()
-
-    with io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text:
-        reader = csv.reader(lines(text), delimiter="\t", skipinitialspace=True)
-        frame = pl.DataFrame(records(reader), schema=columns, orient="row")
-    return frame, problems
-
-
-def _scan(source, spec, tabs):
-    names = spec["columns"].split()
-    columns = dict.fromkeys(names, pl.String)
-    # Preserve the tokens until after whitespace/NA handling so that a bad
-    # numeric or logical value can be distinguished from a missing value.
-    scan = pl.scan_csv(
-        source, separator="\t", infer_schema=False, schema=columns
-    )
-    try:
-        frame = scan.collect()
-    except pl.exceptions.ComputeError:
-        return _ragged(source, columns)
-
-    # Polars silently pads short lines. Account for tabs inside quoted
-    # fields before deciding whether to re-read a malformed table.
-    extra = tabs - (frame.height + 1) * (len(names) - 1)
-    if extra >= 0:
-        extra -= sum(
-            frame.select(pl.all().str.count_matches("\t").sum()).row(0)
-        )
-    if (
-        extra
-        or frame.select(pl.all_horizontal(pl.all().is_null()).any()).item()
-    ):
-        return _ragged(source, columns)
-    return frame, []
-
-
-def _cast(value, code):
-    if code == "i":
-        number = value.cast(pl.Int32, strict=False)
-        return pl.when(
-            ~value.str.starts_with("+") & (number != -2147483648)
-        ).then(number)
-    if code == "l":
-        return (
-            pl.when(value.is_in(["0", "F", "f", "FALSE", "False", "false"]))
-            .then(False)
-            .when(value.is_in(["1", "T", "t", "TRUE", "True", "true"]))
-            .then(True)
-        )
-    if code == "d":
-        return value.cast(pl.Float64, strict=False)
-    return value
-
-
-def _extreme_double(token):
-    # vroom parses the coefficient without its decimal point and caps the
-    # adjusted exponent at +/-307. It accepts Inf but rejects Infinity.
-    match = re.fullmatch(
-        r"([+-]?[0-9]*)(?:\.([0-9]*))?[eE]([+-]?[0-9]+)", token
-    )
-    if not match:
-        return None
-    whole, fraction, power = match.groups(default="")
-    exponent = max(-307, min(307, int(power) - len(fraction)))
-    return float(f"{whole}{fraction}e{exponent}")
-
-
-def _parse(source, table, tabs, filename):
-    spec = SPECS[table]
-    frame, problems = _scan(source, spec, tabs)
-    frame = frame.select(
-        pl.all().str.strip_chars(" \t").replace(["", "NA"], None)
-    )
+def _type_frame(frame, spec, problems, table, filename, *, strict=False):
+    frame = frame.select(clean(pl.all()))
     types = dict(zip(frame.columns, spec["col_types"], strict=True))
     typed = frame.with_columns(
-        _cast(pl.col(name), code).alias(name)
+        cast(pl.col(name), code).alias(name)
         for name, code in types.items()
         if code != "c"
     )
     for name, code in types.items():
-        if code == "d":
-            tokens = frame[name]
-            rare = tokens.str.contains(r"(?i)(e[+-]?[0-9]{3,}|infinity)$")
-            indices = (rare & typed[name].is_not_null()).arg_true()
-            if len(indices):
-                values = [_extreme_double(t) for t in tokens.gather(indices)]
-                typed = typed.with_columns(
-                    typed[name].scatter(indices, values)
-                )
         if (
             code != "c"
             and typed[name].null_count() != frame[name].null_count()
         ):
+            if strict:
+                raise _RetryParse
             invalid = typed[name].is_null() & frame[name].is_not_null()
             problems.extend((invalid.arg_true() + 2).to_list())
     del frame
 
     # Date conversion happens after readr has recorded parsing issues.
-    dates = {}
-    for name in spec.get("date_cols", []):
-        raw = pl.col(name)
-        if types[name] == "d":
-            raw = raw.cast(pl.Int64, strict=False).cast(pl.String)
-        else:
-            raw = raw.str.replace_all(r"[-/]", "")
-        dates[name] = raw.str.to_date("%Y%m%d", strict=False)
-    for name in spec.get("datetime_cols", []):
-        dates[name] = (
-            pl.col(name)
-            .str.to_datetime(
-                "%Y-%m-%d %H:%M:%S%.f", time_unit="us", strict=False
-            )
-            .dt.replace_time_zone(
-                ZONE, ambiguous="latest", non_existent="null"
-            )
-        )
+    dates = date_exprs(spec, types)
     result = typed.with_columns(**dates)
     for name in dates:
         failed = result[name].null_count() - typed[name].null_count()
         if failed:
+            if strict:
+                raise _RetryParse
             warnings.warn(
                 f"{filename} {table}.{name}: {failed} failed to parse"
             )
-    rows = ",".join(map(str, sorted(problems)[:50]))
+    return result
+
+
+def _parse(scan, table, filename):
+    spec = SPECS[table]
+    frame, problems = scan.collect_checked()
+    result = _type_frame(frame, spec, problems, table, filename)
+    fields = _table_fields(spec, table, f"{table}.txt", problems)
     if problems:
+        rows = fields["dera_parse_problem_rows"]
         warnings.warn(
             f"Parsing issues in {filename}, table {table}: "
             f"{len(problems)} issue(s), rows {rows}"
         )
+    return result, fields
+
+
+def _table_fields(spec, table, inner, problems=()):
+    rows = ",".join(map(str, sorted(problems)[:50]))
     metadata = {
         "dera_source_table": table,
-        "dera_source_inner_file": f"{table}.txt",
+        "dera_source_inner_file": inner,
         "dera_parse_problem_count": str(len(problems)),
         "dera_parse_problem_rows": rows,
         "dera_initial_parse_problem_count": str(len(problems)),
@@ -252,10 +143,10 @@ def _parse(source, table, tabs, filename):
             dera_datetime_columns=",".join(spec["datetime_cols"]),
             dera_datetime_timezone=ZONE,
         )
-    return result, metadata
+    return metadata
 
 
-def _write(frame, path, metadata):
+def _arrow_table(frame, metadata=None):
     # Match R Arrow's UTF-8 offsets (Polars exports large_string by default).
     table = frame.to_arrow()
     schema = pa.schema(
@@ -270,67 +161,211 @@ def _write(frame, path, metadata):
         ],
         metadata=metadata,
     )
+    return table.cast(schema)
+
+
+def _write(frame, path, metadata):
     pq.write_table(
-        table.cast(schema), path, version="2.4", compression="snappy"
+        _arrow_table(frame, metadata),
+        path,
+        version="2.4",
+        compression="snappy",
     )
 
 
-def _extract(member, path):
-    if path is None:
-        data = member.read()
-        header = io.BytesIO(data).readline()
-        return data, header, data.count(b"\t")
+def _statement_batches(member, names, inner):
     header = member.readline()
-    tabs = header.count(b"\t")
-    with path.open("wb") as out:
-        out.write(header)
-        while chunk := member.read(4 << 20):
-            tabs += chunk.count(b"\t")
-            out.write(chunk)
-    return path, header, tabs
+    check_header(header, names, inner)
+    for block in _blocks(member, prefetch=True):
+        data = header + block
+        scan = StatementScan(data, names, data.count(b"\t"))
+        try:
+            frame = scan.tokens().collect()
+        except pl.exceptions.ComputeError as exc:
+            raise _RetryParse from exc
+        lines = block.count(b"\n") + int(not block.endswith(b"\n"))
+        if frame.height != lines or not scan.regular(frame):
+            raise _RetryParse
+        yield frame
 
 
-def _convert(archive, destination, strategy, metadata):
+def _try_sink(batches, path, metadata, spec, table, inner):
+    """Return a row count on a clean read, or None to retry this member."""
+    filename = metadata["dera_source_file"]
+    fields = metadata | _table_fields(spec, table, inner)
+    empty = pl.DataFrame(
+        schema=dict.fromkeys(spec["columns"].split(), pl.String)
+    )
+    typed = _type_frame(empty, spec, [], table, filename)
+    schema = _arrow_table(typed, fields).schema
+    # Embed the same IPC schema as PyArrow. File-level keys alone are
+    # invisible to R Arrow, and Polars otherwise uses large_string.
+    fields["ARROW:schema"] = base64.b64encode(schema.serialize()).decode(
+        "ascii"
+    )
+    rows = 0
+
+    def source(with_columns, predicate, n_rows, batch_size):
+        nonlocal rows
+        for frame in batches:
+            rows += frame.height
+            yield _type_frame(frame, spec, [], table, filename, strict=True)
+
+    scan = pl.io.plugins.register_io_source(source, schema=typed.schema)
+    with closing(batches):
+        try:
+            scan.sink_parquet(
+                path,
+                compression="snappy",
+                metadata=fields,
+                # A single text note can contain thousands of characters.
+                row_group_size=16_384 if table == "txt_notes" else 131_072,
+                engine="streaming",
+            )
+        except _RetryParse:
+            return None
+    footer = pq.read_metadata(path)
+    if footer.num_rows != rows or not footer.schema.to_arrow_schema().equals(
+        schema, check_metadata=True
+    ):
+        return None
+    return rows
+
+
+def _revision_stamp(path):
+    """Use the superseded table's SEC revision, even after a ZIP refresh."""
+    try:
+        meta = dera_file_metadata(path)
+    except ValueError:
+        return "unknown_modified"
+    for value in (
+        meta.get("last_modified_utc"),
+        http_iso(meta.get("last_modified")),
+    ):
+        if value:
+            try:
+                date = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
+                return date.strftime("%Y%m%dT%H%M%SZ")
+            except ValueError:
+                continue
+    return "unknown_modified"
+
+
+def _same_bytes(path, other):
+    if path.stat().st_size != other.stat().st_size:
+        return False
+    with path.open("rb") as left, other.open("rb") as right:
+        while block := left.read(1024 * 1024):
+            if block != right.read(len(block)):
+                return False
+        return not right.read(1)
+
+
+def _archive_parquet(path):
+    folder = path.parent / "archive"
+    folder.mkdir(exist_ok=True)
+    name = f"{path.stem}_{_revision_stamp(path)}.parquet"
+    target = folder / name
+    if target.exists():
+        # Repeated builds can have the same SEC revision but different bytes.
+        for candidate in (target, *folder.glob(f"*/{name}")):
+            if (
+                candidate.is_file()
+                and not candidate.is_symlink()
+                and _same_bytes(path, candidate)
+            ):
+                return candidate
+        stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+        target = folder / stamp / name
+        target.parent.mkdir()
+
+    # Exclusive creation prevents a concurrent writer from being overwritten.
+    with path.open("rb") as source:
+        stream = target.open("xb")
+        try:
+            with stream:
+                shutil.copyfileobj(source, stream, length=1024 * 1024)
+            shutil.copystat(path, target)
+        except BaseException:
+            target.unlink(missing_ok=True)
+            raise
+    return target
+
+
+def _promote_parquet(stage, paths, *, archive):
+    """Finish all requested backups before replacing the first table."""
+    paths = tuple(paths)
+    saved = {p: _archive_parquet(p) for p in paths if archive and p.is_file()}
+    for path in paths:
+        (stage / path.name).replace(path)
+    return saved
+
+
+def _convert(
+    zip_path, destination, strategy, metadata, tables=None, *, archive=False
+):
+    with ZipFile(zip_path) as z:
+        return _convert_open(
+            z, destination, strategy, metadata, tables, archive=archive
+        )
+
+
+def _convert_open(
+    z, destination, strategy, metadata, tables=None, *, archive=False
+):
+    """Use the same staging, diagnostics and writers for either ZIP source."""
     stats = {"extract": 0.0, "parse": 0.0, "write": 0.0, "rows": 0}
     paths = {}
     destination.mkdir(parents=True, exist_ok=True)
-    with (
-        ZipFile(archive) as z,
-        tempfile.TemporaryDirectory(dir=destination) as stage,
-    ):
-        for table, spec in SPECS.items():
-            inner = f"{table}.txt"
-            if z.namelist().count(inner) != 1:
-                raise ValueError(f"Expected exactly one {inner} in {archive}")
+    with tempfile.TemporaryDirectory(dir=destination) as stage:
+        file = metadata["dera_source_file"]
+        dataset, period = archive_info(file)
+        if tables is None:
+            tables = TABLES[dataset]
+        for table in tables:
+            output = destination / f"{table}_{period}.parquet"
+            paths[table] = output
+            staged = Path(stage) / output.name
+            if dataset == "dera_notes":
+                from ._notes import write_notes
+
+                stats["rows"] += write_notes(
+                    z, table, staged, metadata, sink=strategy == "auto"
+                )
+                continue
+            if strategy == "auto":
+                inner = member_name(z, table)
+                spec = SPECS[table]
+                with z.open(inner) as member:
+                    batches = _statement_batches(
+                        member, spec["columns"].split(), inner
+                    )
+                    rows = _try_sink(
+                        batches, staged, metadata, spec, table, inner
+                    )
+                if rows is not None:
+                    stats["rows"] += rows
+                    continue
+                staged.unlink(missing_ok=True)
             scratch = (
                 tempfile.TemporaryDirectory()
                 if strategy == "tempfile"
                 else nullcontext()
             )
             with scratch as tmp:
-                path = Path(tmp) / inner if tmp else None
                 start = perf_counter()
-                with z.open(inner) as member:
-                    source, header, tabs = _extract(member, path)
+                scan = scan_statement(z, table, Path(tmp) if tmp else None)
                 stats["extract"] += perf_counter() - start
-                if (
-                    header.decode("utf-8-sig").rstrip("\r\n").split("\t")
-                    != spec["columns"].split()
-                ):
-                    raise ValueError(f"Unexpected columns in {inner}")
                 start = perf_counter()
-                frame, fields = _parse(source, table, tabs, archive.name)
+                frame, fields = _parse(scan, table, file)
                 stats["parse"] += perf_counter() - start
                 stats["rows"] += frame.height
-                del source
-            output = destination / f"{table}_{archive.stem}.parquet"
+                del scan
             start = perf_counter()
-            _write(frame, Path(stage) / output.name, metadata | fields)
+            _write(frame, staged, metadata | fields)
             stats["write"] += perf_counter() - start
             del frame
-            paths[table] = output
-        for output in paths.values():
-            (Path(stage) / output.name).replace(output)
+        _promote_parquet(Path(stage), paths.values(), archive=archive)
     return paths, stats
 
 
@@ -339,24 +374,66 @@ def convert_dera_file(
     data_dir: str | Path | None = None,
     *,
     last_modified: str | None = None,
-    strategy: Strategy = "memory",
+    strategy: Strategy = "auto",
+    tables: Names | None = None,
+    archive: bool = False,
 ) -> dict[str, Path]:
-    """Write all four tables from a local YYYYqN.zip and return their paths.
+    """Convert selected tables from one local SEC ZIP to Parquet.
 
-    data_dir defaults to DATA_DIR, then the working directory. last_modified
-    is the SEC HTTP Last-Modified value. If omitted, read the R cache DCF
-    when available, otherwise leave the revision unknown. Set strategy to
-    'tempfile' to extract one member at a time under the system temp directory.
+    This operation works offline. Only selected tables are replaced.
+    Each selected table retains all its rows and columns.
+
+    The default streams checked batches into a temporary Parquet file.
+    If a batch needs repairs, conversion discards that output and rereads
+    the member with full parsing diagnostics. ZIP and I/O errors propagate.
+
+    Parameters
+    ----------
+    file : str or Path
+        Path to a statement or notes ZIP with its original SEC filename.
+    data_dir : str or Path, optional
+        Root of the Parquet repository. Defaults to ``DATA_DIR`` and then
+        the working directory. Tables go under ``dera/`` or ``dera_notes/``.
+    last_modified : str, optional
+        The SEC HTTP Last-Modified header. If omitted, use the matching
+        cache record beside the ZIP. Without either source the revision
+        is unknown.
+    strategy : {"auto", "memory", "tempfile"}
+        By default, stream checked batches to Parquet and retry a table
+        that needs repairs. To use the diagnostic reader from the start,
+        buffer statements in memory or extract them to a temporary file.
+        Both alternatives read notes in batches with PyArrow.
+    tables : str or iterable of str, optional
+        Omit to convert all tables in each ZIP (four statements or eight
+        notes). Use table names as in ``load_dera()``, including the ``_notes``
+        suffix for notes tables. Unselected tables are left untouched.
+    archive : bool
+        Save each Parquet file being replaced under ``archive/``. The filename
+        includes the old table's SEC ZIP revision or ``unknown_modified``.
+        Reuse byte-identical copies. Keep distinct builds of the same
+        revision in separate directories. The source ZIP is unchanged.
+
+    Returns
+    -------
+    dict
+        Paths to the converted Parquet files keyed by table name.
+
+    Examples
+    --------
+    >>> import dera_pq as dp
+    >>> paths = dp.convert_dera_file("2024q1.zip", tables=["sub", "num"])
+    >>> notes = dp.convert_dera_file("2024q1_notes.zip", tables="txt_notes")
     """
-    archive = Path(file).expanduser()
-    if not re.fullmatch(r"[0-9]{4}q[1-4]\.zip", archive.name):
-        raise ValueError(
-            "Expected a standard YYYYqN.zip financial statement archive"
-        )
-    if strategy not in ("memory", "tempfile"):
-        raise ValueError("strategy must be 'memory' or 'tempfile'")
-    root = Path(data_dir or os.getenv("DATA_DIR") or ".").expanduser()
+    zip_path = Path(file).expanduser()
+    dataset, _ = archive_info(zip_path.name)
+    tables = conversion_tables(dataset, tables, strategy)
+    root = dera_data_dir(data_dir)
     paths, _ = _convert(
-        archive, root / "dera", strategy, _metadata(archive, last_modified)
+        zip_path,
+        root / dataset,
+        strategy,
+        _metadata(zip_path, last_modified),
+        tables,
+        archive=archive,
     )
     return paths

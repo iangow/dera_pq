@@ -1,0 +1,52 @@
+{
+  "sub_notes": {
+    "columns": "adsh cik name sic countryba stprba cityba zipba bas1 bas2 baph countryma stprma cityma zipma mas1 mas2 countryinc stprinc ein former changed afs wksi fye form period fy fp filed accepted prevrpt detail instance nciks aciks pubfloatusd floatdate floataxis floatmems",
+    "col_types": "cicccccccccccccccccccdclccdicdcllcicddci",
+    "date_cols": [
+      "changed",
+      "filed",
+      "period",
+      "floatdate"
+    ],
+    "datetime_cols": [
+      "accepted"
+    ]
+  },
+  "tag_notes": {
+    "columns": "tag version custom abstract datatype iord crdr tlabel doc",
+    "col_types": "ccllccccc",
+    "repair_tabs": true
+  },
+  "dim_notes": {
+    "columns": "dimhash segments segt",
+    "col_types": "cci"
+  },
+  "num_notes": {
+    "columns": "adsh tag version ddate qtrs uom dimh iprx value footnote footlen dimn coreg durp datp dcml",
+    "col_types": "cccdiccidciicddi",
+    "date_cols": [
+      "ddate"
+    ]
+  },
+  "txt_notes": {
+    "columns": "adsh tag version ddate qtrs iprx lang dcml durp datp dimh dimn coreg escaped srclen txtlen footnote footlen context value",
+    "col_types": "cccdiiciddcicliicicc",
+    "date_cols": [
+      "ddate"
+    ],
+    "repair_tabs": true
+  },
+  "ren_notes": {
+    "columns": "adsh report rfile menucat shortname longname roleuri parentroleuri parentreport ultparentrpt",
+    "col_types": "ciccccccii"
+  },
+  "pre_notes": {
+    "columns": "adsh report line stmt inpth tag version prole plabel negating",
+    "col_types": "ciiclccccl",
+    "repair_tabs": true
+  },
+  "cal_notes": {
+    "columns": "adsh grp arc negative ptag pversion ctag cversion",
+    "col_types": "ciiicccc"
+  }
+}

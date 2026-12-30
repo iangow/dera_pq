@@ -20,6 +20,9 @@ def compare(reference, candidate):
     )
     left = dera_file_metadata(reference)
     right = dera_file_metadata(candidate)
+    # Older benchmark files can contain a per-run timestamp.
+    for metadata in (left, right):
+        metadata.pop("dera_converted_at_utc", None)
     assert left == right, (candidate, left, right)
     a = pl.read_parquet(reference)
     b = pl.read_parquet(candidate)

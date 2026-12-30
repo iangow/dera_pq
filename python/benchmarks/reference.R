@@ -5,13 +5,14 @@ root <- normalizePath(file.path(dirname(script), "../.."))
 for (source_file in list.files(file.path(root, "R"), full.names = TRUE)) {
   source(source_file)
 }
-cfg <- dera_datasets("dera")
 archive <- args[[1]]
 out <- args[[2]]
 modified <- args[[3]]
 file <- basename(archive)
+dataset <- if (endsWith(file, "_notes.zip")) "dera_notes" else "dera"
+cfg <- dera_datasets(dataset)
 period <- cfg$period(file)
-meta <- dera_metadata("dera", file, paste0(cfg$zip_base_url, file), modified)
+meta <- dera_metadata(dataset, file, paste0(cfg$zip_base_url, file), modified)
 if (args[[4]] == "check") {
   available <- tibble::tibble(file = file, last_modified = modified,
                               last_modified_utc = http_datetime_iso(modified))
@@ -21,7 +22,7 @@ if (args[[4]] == "check") {
   available$last_modified <- "Sun, 01 Jan 1995 00:00:00 GMT"
   stopifnot(nrow(files_to_update(available, current)) == 1L)
   for (name in names(cfg$table_specs)) {
-    path <- file.path(out, "dera", paste0(name, "_", period, ".parquet"))
+    path <- file.path(out, cfg$schema, paste0(name, "_", period, ".parquet"))
     df <- arrow::read_parquet(path)
     stopifnot(nrow(df) == arrow::ParquetFileReader$create(path)$num_rows,
               identical(dera_file_metadata(path)[names(meta)], meta))
@@ -40,7 +41,10 @@ stopifnot(readr::readr_threads() == threads)
 elapsed <- function() unname(proc.time()[3])
 parse <- write <- rows <- 0
 start <- proc.time()
-for (table in names(cfg$table_specs)) {
+# Optional table names allow a local comparison of just the affected members.
+tables <- if (length(args) > 4L) args[-(1:4)] else names(cfg$table_specs)
+stopifnot(all(tables %in% names(cfg$table_specs)))
+for (table in tables) {
   spec <- cfg$table_specs[[table]]
   t <- elapsed()
   df <- read_zip_table(archive, spec, file, table)
@@ -48,7 +52,7 @@ for (table in names(cfg$table_specs)) {
   rows <- rows + nrow(df)
   t <- elapsed()
   write_table_parquet(
-    df, table, period, file.path(out, "dera"),
+    df, table, period, file.path(out, cfg$schema),
     c(meta, .parsing_metadata(df, table, spec$source), .datetime_metadata(spec))
   )
   write <- write + elapsed() - t
