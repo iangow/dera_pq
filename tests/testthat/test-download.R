@@ -108,3 +108,32 @@ test_that("archive validation requires the expected tables", {
   expect_false(.check_archive(f$dest, c("sub.txt", "num.txt")))
   expect_true(.check_archive(f$dest, "sub.txt"))
 })
+
+test_that("archiving is optional and preserves original ZIP and DCF names", {
+  f <- zip_fixture(c("corrupt", "complete", "changed"))
+  on.exit(f$cleanup())
+  old <- "Tue, 14 Nov 2023 21:46:14 GMT"
+  writeBin(f$changed, f$dest)
+  .write_zip_cache_metadata(f$dest, f$url, old)
+  archive <- file.path(dirname(f$dest), "archive")
+  download <- function() {
+    download_zip(f$url, "Test test@example.org", cache_file = f$dest,
+                 last_modified = f$date, quiet = TRUE, max_tries = 1,
+                 archive = TRUE)
+  }
+  expect_error(download(), "Invalid ZIP")
+  expect_false(dir.exists(archive))
+  expect_identical(f$bytes(), f$changed)
+  expect_equal(download(), f$dest)
+  saved <- file.path(archive, list.files(archive), basename(f$dest))
+  expect_length(saved, 1)
+  expect_identical(readBin(saved, "raw", file.size(saved)), f$changed)
+  expect_true(.zip_cache_metadata_matches(saved, old))
+  expect_identical(f$bytes(), f$payload)
+  expect_silent(download())
+  # The default replaces in place, keeping the prior snapshot untouched.
+  download_zip(f$url, "Test test@example.org", cache_file = f$dest,
+               last_modified = old, quiet = TRUE)
+  expect_identical(f$bytes(), f$changed)
+  expect_length(list.files(archive), 1)
+})

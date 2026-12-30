@@ -1,7 +1,8 @@
 #' Resolve the Parquet data repository directory
 #'
 #' Resolves the root directory used for Parquet data from an explicit argument
-#' or the `DATA_DIR` environment variable. In an interactive session, when
+#' or `DATA_DIR`. The R session environment takes precedence over the nearest
+#' `.env` in the working directory or a parent. In an interactive session, when
 #' neither is available, the helper asks the user to choose or enter a directory
 #' and offers to persist it in either project-level `.Renviron` or user-level
 #' `~/.Renviron`.
@@ -20,7 +21,7 @@ dera_data_dir <- function(data_dir = NULL, prompt = interactive(),
     return(path.expand(data_dir))
   }
 
-  env_data_dir <- Sys.getenv("DATA_DIR", unset = "")
+  env_data_dir <- .dera_setting("DATA_DIR")
   if (nzchar(env_data_dir)) {
     return(path.expand(env_data_dir))
   }

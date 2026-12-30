@@ -9,7 +9,8 @@ update_dera_notes_file(
   data_dir = NULL,
   user_agent = NULL,
   quiet = FALSE,
-  cache = TRUE
+  cache = TRUE,
+  archive = FALSE
 )
 }
 \arguments{
@@ -22,10 +23,14 @@ using \code{dera_user_agent()}.}
 
 \item{quiet}{If \code{TRUE}, suppress progress messages.}
 
-\item{cache}{If \code{TRUE}, cache downloaded zip files under
-\code{tools::R_user_dir("dera.pq", "cache")}. If a string, use that directory
+\item{cache}{If \code{TRUE}, use \code{\link[=dera_cache_dir]{dera_cache_dir()}} under \code{RAW_DATA_DIR}
+or the R user cache. If a string, use that directory
 as the zip cache. If \code{FALSE}, download to a temporary file and delete it
 after processing.}
+
+\item{archive}{If \code{TRUE}, preserve a previous cached ZIP and its metadata
+under a timestamped \verb{archive/} subdirectory before replacement. Ignored
+when caching is disabled.}
 }
 \value{
 A tibble describing the Parquet files written.

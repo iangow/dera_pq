@@ -1,7 +1,8 @@
 update_dataset <- function(dataset, data_dir = NULL,
                            user_agent = NULL,
                            archive_orphans = FALSE, quiet = FALSE,
-                           cache = TRUE, force = FALSE) {
+                           cache = TRUE, force = FALSE,
+                           archive = FALSE) {
   cfg <- dera_datasets(dataset)
   data_dir <- dera_data_dir(data_dir)
   user_agent <- dera_user_agent(user_agent)
@@ -27,7 +28,8 @@ update_dataset <- function(dataset, data_dir = NULL,
           user_agent = user_agent,
           last_modified = last_modified,
           quiet = quiet,
-          cache = cache
+          cache = cache,
+          archive = archive
         )
       }
     )
@@ -57,10 +59,13 @@ files_to_process <- function(available, current = NULL, force = FALSE) {
 #' @param user_agent Optional SEC-compliant user agent. If omitted, resolved
 #'   using `dera_user_agent()`.
 #' @param quiet If `TRUE`, suppress progress messages.
-#' @param cache If `TRUE`, cache downloaded zip files under
-#'   `tools::R_user_dir("dera.pq", "cache")`. If a string, use that directory
+#' @param cache If `TRUE`, use [dera_cache_dir()] under `RAW_DATA_DIR`
+#'   or the R user cache. If a string, use that directory
 #'   as the zip cache. If `FALSE`, download to a temporary file and delete it
 #'   after processing.
+#' @param archive If `TRUE`, preserve a previous cached ZIP and its metadata
+#'   under a timestamped `archive/` subdirectory before replacement. Ignored
+#'   when caching is disabled.
 #' @param force If `TRUE`, reprocess all SEC source zip files listed by the SEC
 #'   even when the local Parquet files already appear current.
 #'
@@ -70,7 +75,8 @@ update_dera <- function(data_dir = NULL,
                         user_agent = NULL,
                         quiet = FALSE,
                         cache = TRUE,
-                        force = FALSE) {
+                        force = FALSE,
+                        archive = FALSE) {
   update_dataset(
     dataset = "dera",
     data_dir = data_dir,
@@ -78,7 +84,8 @@ update_dera <- function(data_dir = NULL,
     archive_orphans = FALSE,
     quiet = quiet,
     cache = cache,
-    force = force
+    force = force,
+    archive = archive
   )
 }
 
@@ -98,7 +105,8 @@ update_dera_notes <- function(data_dir = NULL,
                               archive_orphans = TRUE,
                               quiet = FALSE,
                               cache = TRUE,
-                              force = FALSE) {
+                              force = FALSE,
+                              archive = FALSE) {
   update_dataset(
     dataset = "dera_notes",
     data_dir = data_dir,
@@ -106,7 +114,8 @@ update_dera_notes <- function(data_dir = NULL,
     archive_orphans = archive_orphans,
     quiet = quiet,
     cache = cache,
-    force = force
+    force = force,
+    archive = archive
   )
 }
 

@@ -30,3 +30,7 @@
 ^.*[.]egg-info$
 ^\.claude$
 ^python$
+^site$
+^[.]env$
+^[.]Renviron$
+^AGENTS[.]md$

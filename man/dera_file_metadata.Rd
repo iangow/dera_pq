@@ -7,11 +7,14 @@
 dera_file_metadata(path)
 }
 \arguments{
-\item{path}{Path to a Parquet file written by this package.}
+\item{path}{Path to a Parquet file written by either DERA package.}
 }
 \value{
 A named list of Parquet schema metadata.
 }
 \description{
-Read DERA metadata embedded in a Parquet file
+The metadata includes \code{dera_source_file} and \code{dera_source_url} for the SEC ZIP,
+\code{dera_source_table} and \code{dera_source_inner_file} for its contents, and the
+ZIP's HTTP \code{last_modified} date and \code{last_modified_utc} equivalent when known.
+Use \code{\link[=local_dera_periods]{local_dera_periods()}} to check the revision across tables.
 }

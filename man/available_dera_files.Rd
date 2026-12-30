@@ -2,7 +2,7 @@
 % Please edit documentation in R/sec-files.R
 \name{available_dera_files}
 \alias{available_dera_files}
-\title{List SEC DERA zip files available for download}
+\title{List ZIPs for a data set on the SEC website}
 \usage{
 available_dera_files(dataset = c("dera", "dera_notes"), user_agent = NULL)
 }
@@ -16,5 +16,7 @@ using \code{dera_user_agent()}.}
 A tibble with \code{file}, \code{last_modified}, and \code{last_modified_utc}.
 }
 \description{
-List SEC DERA zip files available for download
+Queries the SEC website and requests revision dates for each listed ZIP.
+The result is independent of the local ZIP cache and Parquet files.
+The ZIP contents are not downloaded.
 }

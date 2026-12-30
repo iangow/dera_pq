@@ -6,7 +6,11 @@ get_last_modified <- function(url, user_agent = NULL) {
   httr2::resp_headers(resp)[["last-modified"]]
 }
 
-#' List SEC DERA zip files available for download
+#' List ZIPs for a data set on the SEC website
+#'
+#' Queries the SEC website and requests revision dates for each listed ZIP.
+#' The result is independent of the local ZIP cache and Parquet files.
+#' The ZIP contents are not downloaded.
 #'
 #' @param dataset One of `"dera"` or `"dera_notes"`.
 #' @param user_agent Optional SEC-compliant user agent. If omitted, resolved
@@ -45,7 +49,11 @@ available_dera_files <- function(dataset = c("dera", "dera_notes"),
     dplyr::select(.data$file, .data$last_modified, .data$last_modified_utc)
 }
 
-#' List SEC DERA Financial Statement Data Set source files
+#' List quarterly financial statement ZIPs on the SEC website
+#'
+#' Queries the SEC website and requests revision dates for each listed ZIP.
+#' The result is independent of the local ZIP cache and Parquet files.
+#' The ZIP contents are not downloaded.
 #'
 #' @inheritParams available_dera_files
 #'
@@ -55,7 +63,11 @@ available_dera <- function(user_agent = NULL) {
   available_dera_files("dera", user_agent = user_agent)
 }
 
-#' List SEC DERA Financial Statement and Notes source files
+#' List quarterly and monthly notes ZIPs on the SEC website
+#'
+#' Queries the SEC website and requests revision dates for each listed ZIP.
+#' The result is independent of the local ZIP cache and Parquet files.
+#' The ZIP contents are not downloaded.
 #'
 #' @inheritParams available_dera_files
 #'

@@ -10,7 +10,7 @@
   }
 
   cache_dir <- if (isTRUE(cache)) {
-    file.path(tools::R_user_dir("dera.pq", "cache"), cfg$schema)
+    dera_cache_dir(cfg$schema)
   } else {
     path.expand(cache)
   }
@@ -71,6 +71,22 @@ parse_sec_raw_datetime <- function(x) {
   lubridate::ymd_hms(x, tz = sec_raw_datetime_tz)
 }
 
+# Notes have one record per physical line. A stray quote can silently join
+# many records. Only the first such field has a reliable source row number.
+.first_joined_record <- function(df, source) {
+  first <- vapply(df, function(x) {
+    if (!is.character(x)) return(NA_integer_)
+    grep("\n", x, fixed = TRUE, useBytes = TRUE)[1L]
+  }, integer(1))
+  col <- unname(which.min(first))
+  if (!length(col)) return(NULL)
+
+  tibble::tibble(
+    row = first[[col]] + 1L, col = col, expected = "one record per line",
+    actual = "embedded newline", file = source
+  )
+}
+
 read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
                            table = spec$source) {
   parsed <- .read_zip_table_once(
@@ -79,6 +95,14 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
   )
   initial_problems <- parsed$problems
   repairs <- character()
+  joined <- NULL
+  if (!is.null(spec$fallback_quote)) {
+    joined <- .first_joined_record(parsed$df, spec$source)
+    if (!is.null(joined)) {
+      initial_problems <- dplyr::bind_rows(initial_problems, joined)
+      parsed$df <- NULL
+    }
+  }
 
   if (nrow(initial_problems) > 0 && !is.null(spec$fallback_quote)) {
     fallback_spec <- spec
@@ -87,7 +111,9 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
       unz(zip_file, spec$source),
       spec = fallback_spec
     )
-    if (nrow(parsed_fallback$problems) <= nrow(parsed$problems)) {
+    # A literal read may expose extra tabs that were hidden in a merged
+    # record. Keep the separate records and let tab repair handle them.
+    if (!is.null(joined) || nrow(parsed_fallback$problems) <= nrow(parsed$problems)) {
       parsed <- parsed_fallback
       repairs <- c(repairs, "quote-fallback")
     }
@@ -112,7 +138,7 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
   df <- parsed$df
 
   problems <- .warn_parsing_problems(
-    df = df,
+    problems = parsed$problems,
     source_file = source_file,
     table = table,
     source = spec$source,
@@ -133,11 +159,14 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
 }
 
 .read_zip_table_once <- function(input, spec) {
+  types <- spec$col_types
+  col <- spec$decimal_col
+  if (!is.null(col)) substr(types, col, col) <- "c"
   parsing_warning <- FALSE
   df <- withCallingHandlers(
     readr::read_tsv(
       input,
-      col_types = spec$col_types,
+      col_types = types,
       progress = FALSE,
       quote = spec$quote %||% "\""
     ),
@@ -149,11 +178,24 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
     }
   )
 
-  list(
-    df = df,
-    problems = readr::problems(df),
-    parsing_warning = parsing_warning
-  )
+  problems <- readr::problems(df)
+  if (!is.null(col)) {
+    # readr can lose a digit when it scales a large integer by 10^4
+    # before converting it back to a double. Drop only all-zero fractions.
+    tokens <- sub("^([+-]?[0-9]+)\\.0+$", "\\1", df[[col]], perl = TRUE)
+    values <- suppressWarnings(readr::parse_double(tokens))
+    issues <- readr::problems(values)
+    if (nrow(issues)) {
+      issues$row <- issues$row + 1L  # header
+      issues$col <- col
+      issues$file <- spec$source
+      problems <- dplyr::bind_rows(problems, issues)
+      problems <- problems[order(problems$row), ]
+    }
+    df[[col]] <- values
+  }
+
+  list(df = df, problems = problems, parsing_warning = parsing_warning)
 }
 
 .repair_zip_table_tabs <- function(zip_file, spec) {
@@ -219,9 +261,8 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
   )
 }
 
-.warn_parsing_problems <- function(df, source_file, table, source,
+.warn_parsing_problems <- function(problems, source_file, table, source,
                                    parsing_warning = FALSE) {
-  problems <- readr::problems(df)
   if (!isTRUE(parsing_warning) && nrow(problems) == 0) {
     return(invisible(problems))
   }
@@ -271,7 +312,7 @@ write_table_parquet <- function(df, table, period, pq_dir, metadata) {
 
 update_dataset_file <- function(file, dataset, data_dir = NULL,
                                 user_agent = NULL, last_modified = NULL,
-                                quiet = FALSE, cache = TRUE) {
+                                quiet = FALSE, cache = TRUE, archive = FALSE) {
   cfg <- dera_datasets(dataset)
   data_dir <- dera_data_dir(data_dir)
   user_agent <- dera_user_agent(user_agent)
@@ -285,7 +326,8 @@ update_dataset_file <- function(file, dataset, data_dir = NULL,
     quiet = quiet,
     cache_file = .zip_cache_file(file, cfg, data_dir, cache = cache),
     last_modified = last_modified,
-    required = vapply(cfg$table_specs, `[[`, "", "source")
+    required = vapply(cfg$table_specs, `[[`, "", "source"),
+    archive = archive
   )
   last_modified <- attr(zip_file, "last_modified") %||% last_modified
   if (isFALSE(cache) || is.null(cache)) {
@@ -340,24 +382,29 @@ update_dataset_file <- function(file, dataset, data_dir = NULL,
 #' @param user_agent Optional SEC-compliant user agent. If omitted, resolved
 #'   using `dera_user_agent()`.
 #' @param quiet If `TRUE`, suppress progress messages.
-#' @param cache If `TRUE`, cache downloaded zip files under
-#'   `tools::R_user_dir("dera.pq", "cache")`. If a string, use that directory
+#' @param cache If `TRUE`, use [dera_cache_dir()] under `RAW_DATA_DIR`
+#'   or the R user cache. If a string, use that directory
 #'   as the zip cache. If `FALSE`, download to a temporary file and delete it
 #'   after processing.
+#' @param archive If `TRUE`, preserve a previous cached ZIP and its metadata
+#'   under a timestamped `archive/` subdirectory before replacement. Ignored
+#'   when caching is disabled.
 #'
 #' @return A tibble describing the Parquet files written.
 #' @export
 update_dera_file <- function(file, data_dir = NULL,
                              user_agent = NULL,
                              quiet = FALSE,
-                             cache = TRUE) {
+                             cache = TRUE,
+                             archive = FALSE) {
   update_dataset_file(
     file = file,
     dataset = "dera",
     data_dir = data_dir,
     user_agent = user_agent,
     quiet = quiet,
-    cache = cache
+    cache = cache,
+    archive = archive
   )
 }
 
@@ -373,13 +420,15 @@ update_dera_file <- function(file, data_dir = NULL,
 update_dera_notes_file <- function(file, data_dir = NULL,
                                    user_agent = NULL,
                                    quiet = FALSE,
-                                   cache = TRUE) {
+                                   cache = TRUE,
+                                   archive = FALSE) {
   update_dataset_file(
     file = file,
     dataset = "dera_notes",
     data_dir = data_dir,
     user_agent = user_agent,
     quiet = quiet,
-    cache = cache
+    cache = cache,
+    archive = archive
   )
 }

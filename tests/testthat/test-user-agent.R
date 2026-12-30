@@ -26,6 +26,8 @@ test_that("invalid resolved user agents error when prompting is disabled", {
     "SEC_USER_AGENT is set"
   )
 
+  withr::local_dir(withr::local_tempdir())
+  writeLines("", ".env")
   Sys.unsetenv("SEC_USER_AGENT")
   options(HTTPUserAgent = "R")
   expect_error(

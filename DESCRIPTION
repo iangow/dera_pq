@@ -1,6 +1,6 @@
 Package: dera.pq
 Title: SEC DERA Data Sets as Local Parquet Files
-Version: 0.0.1.9000
+Version: 0.1.0
 Authors@R:
     person("Ian D.", "Gow", email = "iandgow@gmail.com", role = c("aut", "cre"),
            comment = c(ORCID = "0000-0002-6243-8409"))
@@ -37,7 +37,8 @@ Suggests:
     quarto,
     rmarkdown,
     rstudioapi,
-    testthat (>= 3.0.0)
+    testthat (>= 3.0.0),
+    withr
 Config/testthat/edition: 3
-Config/Needs/website: pkgdown, quarto
-Config/roxygen2/version: 8.0.0
+Config/Needs/website: pkgdown (>= 2.2.0), quarto, reticulate
+Config/roxygen2/version: 8.1.1

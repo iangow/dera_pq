@@ -2,7 +2,7 @@
 % Please edit documentation in R/sec-files.R
 \name{available_dera}
 \alias{available_dera}
-\title{List SEC DERA Financial Statement Data Set source files}
+\title{List quarterly financial statement ZIPs on the SEC website}
 \usage{
 available_dera(user_agent = NULL)
 }
@@ -14,5 +14,7 @@ using \code{dera_user_agent()}.}
 A tibble with \code{file}, \code{last_modified}, and \code{last_modified_utc}.
 }
 \description{
-List SEC DERA Financial Statement Data Set source files
+Queries the SEC website and requests revision dates for each listed ZIP.
+The result is independent of the local ZIP cache and Parquet files.
+The ZIP contents are not downloaded.
 }

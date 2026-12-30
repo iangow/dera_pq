@@ -196,6 +196,67 @@ test_that("read_zip_table repairs embedded tabs in trailing text columns", {
   )
 })
 
+test_that("stray quotes cannot silently join consecutive notes records", {
+  skip_if(Sys.which("zip") == "")
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c("id\tfootnote\tn", "1\tordinary\t0", '2\t"open\t1',
+      "3\tmiddle\t2", '4\tclose"\t3', "5\tlast\t4"),
+    "num.tsv"
+  )
+  utils::zip("source.zip", "num.tsv", flags = "-q")
+  spec <- table_spec("num.tsv", "cci", fallback_quote = "")
+
+  expect_warning(df <- read_zip_table("source.zip", spec), NA)
+  expect_equal(df$id, as.character(1:5))
+  expect_equal(df$footnote, c("ordinary", '"open', "middle", 'close"', "last"))
+  expect_equal(df$n, 0:4)
+  meta <- .parsing_metadata(df, "num_notes", "num.tsv")
+  expect_equal(meta$dera_parse_repairs, "quote-fallback")
+  expect_equal(meta$dera_initial_parse_problem_rows, "3")
+  expect_equal(meta$dera_parse_problem_count, "0")
+})
+
+test_that("tabs hidden by a stray quote are repaired after splitting records", {
+  skip_if(Sys.which("zip") == "")
+  withr::local_dir(withr::local_tempdir())
+  writeLines(
+    c("id\tvalue", '1\t"LIBOR', "2\ta\tb", "3\tc\td", '4\tend"'),
+    "txt.tsv"
+  )
+  utils::zip("source.zip", "txt.tsv", flags = "-q")
+  spec <- table_spec("txt.tsv", "cc", fallback_quote = "", repair_tabs = TRUE)
+
+  expect_warning(df <- read_zip_table("source.zip", spec), NA)
+  expect_equal(df$id, as.character(1:4))
+  expect_equal(df$value, c('"LIBOR', "a b", "c d", 'end"'))
+  expect_equal(attr(df, "dera_parse_repairs"), c("quote-fallback", "tab-repair"))
+  expect_equal(nrow(attr(df, "dera_parse_problems")), 0)
+})
+
+test_that("numeric notes preserve large whole values and report invalid ones", {
+  skip_if(Sys.which("zip") == "")
+  withr::local_dir(withr::local_tempdir())
+  spec <- dera_notes_table_specs()$num_notes
+  fields <- c("adsh", "tag", "version", "ddate", "qtrs", "uom", "dimh",
+              "iprx", "value", "footnote", "footlen", "dimn", "coreg",
+              "durp", "datp", "dcml")
+  amounts <- c("68184366818436.0000", "34038701741490.0000", "-12.3750",
+               "", "bad", "0.0000")
+  writeLines(
+    c(paste(fields, collapse = "\t"),
+      paste0("id\t\t\t20131231\t\t\t\t\t", amounts, "\t\t\t\t\t\t\t")),
+    "num.tsv"
+  )
+  utils::zip("source.zip", "num.tsv", flags = "-q")
+  expect_warning(df <- read_zip_table("source.zip", spec), "1 issue.*row 6")
+  expect_identical(
+    as.numeric(df$value),
+    c(68184366818436, 34038701741490, -12.375, NA_real_, NA_real_, 0)
+  )
+  expect_equal(attr(df, "dera_parse_problems")$col, 9L)
+})
+
 test_that("fallback quote parsing is only used after an initial problem", {
   skip_if(Sys.which("zip") == "")
 
@@ -260,6 +321,9 @@ test_that("parse problem metadata is available for parquet writes", {
 })
 
 test_that("zip cache path defaults under user cache directory and schema", {
+  withr::local_envvar(c(RAW_DATA_DIR = NA))
+  withr::local_dir(withr::local_tempdir())
+  writeLines("", ".env")
   cfg <- dera_datasets("dera_notes")
 
   expect_equal(

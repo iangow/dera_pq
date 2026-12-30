@@ -200,9 +200,30 @@
   if (nzchar(date)) date else modified
 }
 
-.promote_zip <- function(part, dest, url, modified, cache) {
+# Preserve the SEC basename and the exact DCF, even for repeated revisions.
+.archive_zip <- function(dest) {
+  parent <- file.path(dirname(dest), "archive")
+  dir.create(parent, recursive = TRUE, showWarnings = FALSE)
+  stamp <- format(Sys.time(), "%Y%m%dT%H%M%SZ-", tz = "UTC")
+  folder <- tempfile(stamp, tmpdir = parent)
+  if (!dir.create(folder)) stop("Cannot create ZIP archive directory")
+  files <- c(dest, .zip_cache_metadata_file(dest))
+  files <- files[file.exists(files)]
+  if (!all(file.copy(files, folder, copy.date = TRUE))) {
+    unlink(folder, recursive = TRUE)
+    stop("Cannot archive cached ZIP")
+  }
+  file.path(folder, basename(dest))
+}
+
+.promote_zip <- function(part, dest, url, modified, cache,
+                         archive = FALSE, quiet = FALSE) {
   if (cache) {
     .write_zip_cache_metadata(part, url, modified)
+    if (isTRUE(archive) && file.exists(dest)) {
+      previous <- .archive_zip(dest)
+      if (!quiet) message("Archived ", previous)
+    }
     # A crash between renames must leave an unknown revision, never a
     # previous revision attached to a newly installed archive.
     old <- .zip_cache_metadata_file(dest)
@@ -224,7 +245,7 @@
 download_zip <- function(url, user_agent = NULL, quiet = FALSE,
                          cache_file = NULL, last_modified = NULL,
                          required = character(), max_tries = 10L,
-                         sleep = Sys.sleep) {
+                         sleep = Sys.sleep, archive = FALSE) {
   user_agent <- dera_user_agent(user_agent)
   dest <- cache_file %||% tempfile(fileext = ".zip")
   part <- paste0(dest, ".part")
@@ -246,7 +267,7 @@ download_zip <- function(url, user_agent = NULL, quiet = FALSE,
     url, function() .download_once(url, user_agent, part, modified, quiet, required),
     quiet = quiet, max_tries = max_tries, sleep = sleep
   )
-  .promote_zip(part, dest, url, result, cached)
+  .promote_zip(part, dest, url, result, cached, archive, quiet)
   if (!quiet) message("Downloaded ", url)
   # A full GET can carry a newer revision than the earlier discovery HEAD.
   if (!identical(result, modified)) attr(dest, "last_modified") <- result

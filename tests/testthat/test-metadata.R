@@ -56,3 +56,15 @@ test_that("Arrow writer embeds SEC source metadata", {
   expect_equal(pq_metadata$last_modified_utc, "2023-11-15T21:46:14Z")
   expect_null(pq_metadata$downloaded_at_utc)
 })
+
+test_that("rebuilding a table preserves its Parquet bytes", {
+  dir <- withr::local_tempdir()
+  build <- function() {
+    write_table_parquet(data.frame(x = 1L), "sub", "2024q1", dir, list())
+  }
+  path <- build()
+  expect_null(dera_file_metadata(path)$dera_converted_at_utc)
+  first <- readBin(path, "raw", n = file.size(path))
+  build()
+  expect_identical(readBin(path, "raw", n = file.size(path)), first)
+})

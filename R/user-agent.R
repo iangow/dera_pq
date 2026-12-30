@@ -1,7 +1,8 @@
 #' Resolve the SEC user agent
 #'
 #' Resolves the SEC user agent from, in order, an explicit argument, the
-#' `SEC_USER_AGENT` environment variable, and `getOption("HTTPUserAgent")`.
+#' `SEC_USER_AGENT` environment variable, `SEC_USER_AGENT` in the nearest
+#' `.env`, and `getOption("HTTPUserAgent")`.
 #' In an interactive session, when no valid value can be resolved, the helper
 #' asks for a user agent and offers to persist it in either project-level
 #' `.Renviron` or user-level `~/.Renviron`.
@@ -17,7 +18,7 @@ dera_user_agent <- function(user_agent = NULL, prompt = interactive()) {
     return(.validate_user_agent(user_agent))
   }
 
-  env_user_agent <- Sys.getenv("SEC_USER_AGENT", unset = "")
+  env_user_agent <- .dera_setting("SEC_USER_AGENT")
   if (nzchar(env_user_agent)) {
     if (.is_valid_user_agent(env_user_agent)) {
       return(env_user_agent)

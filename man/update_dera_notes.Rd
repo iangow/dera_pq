@@ -10,7 +10,8 @@ update_dera_notes(
   archive_orphans = TRUE,
   quiet = FALSE,
   cache = TRUE,
-  force = FALSE
+  force = FALSE,
+  archive = FALSE
 )
 }
 \arguments{
@@ -25,13 +26,17 @@ listed by the SEC into \verb{$DATA_DIR/dera_notes/archive}.}
 
 \item{quiet}{If \code{TRUE}, suppress progress messages.}
 
-\item{cache}{If \code{TRUE}, cache downloaded zip files under
-\code{tools::R_user_dir("dera.pq", "cache")}. If a string, use that directory
+\item{cache}{If \code{TRUE}, use \code{\link[=dera_cache_dir]{dera_cache_dir()}} under \code{RAW_DATA_DIR}
+or the R user cache. If a string, use that directory
 as the zip cache. If \code{FALSE}, download to a temporary file and delete it
 after processing.}
 
 \item{force}{If \code{TRUE}, reprocess all SEC source zip files listed by the SEC
 even when the local Parquet files already appear current.}
+
+\item{archive}{If \code{TRUE}, preserve a previous cached ZIP and its metadata
+under a timestamped \verb{archive/} subdirectory before replacement. Ignored
+when caching is disabled.}
 }
 \value{
 Invisibly, a tibble of source zip files that were updated.

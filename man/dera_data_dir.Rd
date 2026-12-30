@@ -20,7 +20,8 @@ A directory path as a character string.
 }
 \description{
 Resolves the root directory used for Parquet data from an explicit argument
-or the \code{DATA_DIR} environment variable. In an interactive session, when
+or \code{DATA_DIR}. The R session environment takes precedence over the nearest
+\code{.env} in the working directory or a parent. In an interactive session, when
 neither is available, the helper asks the user to choose or enter a directory
 and offers to persist it in either project-level \code{.Renviron} or user-level
 \verb{~/.Renviron}.
