@@ -4,16 +4,16 @@ template:
   bootstrap: 5
   light-switch: true
 
-navbar:
-  structure:
-    left: [intro, reference, articles, news]
-    right: [github]
-
 reference:
-  - title: Source file metadata
+  - title: Local ZIPs and Parquet tables
+    contents:
+      - cached_dera
+      - local_dera_periods
+      - load_dera
+  - title: ZIPs on the SEC website
     desc: >
-      Functions for listing SEC DERA source files and their Last-Modified
-      metadata.
+      These functions check the SEC listing and revision dates, regardless
+      of which files are already on your computer.
     contents:
       - available_dera
       - available_dera_notes
@@ -33,12 +33,7 @@ reference:
   - title: Configuration and metadata
     contents:
       - dera_data_dir
+      - dera_cache_dir
       - dera_user_agent
       - dera_set_user_agent
       - dera_file_metadata
-
-articles:
-  - title: Workflows
-    navbar: Workflows
-    contents:
-      - getting-dera-notes

@@ -1,0 +1,504 @@
+---
+title: Get started
+subtitle: Download one quarter and read the filing records in R or Python.
+engine: knitr
+---
+
+The SEC’s [Financial Statement Data Sets](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets) contain the data behind companies’ financial statements. Each quarterly ZIP has four tables. Both packages convert the complete tables to Parquet, including filings other than 10-Ks and 10-Qs.
+
+The [Financial Statement and Notes Data Sets](https://www.sec.gov/data-research/financial-statement-notes-data-sets) include additional filings, text and dimensions. Both packages can [download and convert the notes](articles/getting-dera-notes.qmd).
+
+## Install a package
+
+From the root of a local checkout of [the repository](https://github.com/iangow/dera_pq), choose the language you want to use.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+Install the package from the current directory.
+
+```r
+install.packages("pak")
+pak::local_install(".")
+library(dera.pq)
+```
+
+To install directly from GitHub, use `pak::pak("iangow/dera_pq")`.
+
+### Python
+
+Use Python 3.12 or later and uv. From the shell, enter the Python package directory and start Python in the project environment.
+
+```sh
+cd python
+uv sync --locked
+uv run python
+```
+
+To use the package in another uv project, run `uv add /path/to/dera_pq/python` in that project. The distribution is named `dera-pq`. Import it as `dera_pq`.
+
+:::
+
+## Set up your project {#sec-access}
+
+Choose a directory for Parquet files, a directory for the original ZIPs and a contact address for SEC requests. Put these lines in a project `.env` file to share them between R and Python. Replace the paths and contact details with your own.
+
+```text
+DATA_DIR=~/pq_data
+RAW_DATA_DIR=/Volumes/External/raw_data
+SEC_USER_AGENT="Jane Doe jane@example.com"
+```
+
+`DATA_DIR` is the root of your Parquet repository. `RAW_DATA_DIR` is optional. Choose a drive with enough room to keep the ZIPs, or omit it to use the platform’s R cache. Reading local tables requires no SEC contact or network access.
+
+Both packages look for the closest `.env` starting in the working directory and moving up through its parents. Use one literal `KEY=value` per line, quote values with spaces and use absolute paths or `~/`. Keep `.env` and `.Renviron` out of version control.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+You can also put these settings in a project `.Renviron`. Restart R in the project after editing that file. R reads the project file in preference to the one in your home directory. The package checks the current environment first and uses `.env` only for missing or empty settings. It leaves the session environment unchanged.
+
+```r
+library(dera.pq)
+
+dera_data_dir()
+dera_cache_dir()
+```
+
+### Python
+
+Python reads the nearest `.env` first, then the process environment. It checks again on each call without changing `os.environ`. Set `PYTHON_DOTENV_DISABLED=1` in the process to use only the environment.
+
+```python
+import dera_pq as dp
+
+print(dp.dera_data_dir())
+print(dp.dera_cache_dir())
+```
+
+:::
+
+If you work in both languages, check that the two calls report the same directories. A setting in `.Renviron` or the shell can take precedence over `.env` in R. Explicit `data_dir`, `cache` and `user_agent` arguments take priority in both languages.
+
+## Download one quarter
+
+A single call downloads the source ZIP, verifies its contents and writes the tables. Repeating it converts the quarter again, reusing a current cached ZIP.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```r
+update_dera_file("2024q1.zip")
+```
+
+### Python
+
+```python
+paths = dp.update_dera_file("2024q1.zip")
+```
+
+If you already have a ZIP, `dp.convert_dera_file("2024q1.zip")` converts it offline. A matching `.zip.dcf` file supplies the revision date.
+
+:::
+
+Under `DATA_DIR/dera/` you will find the following files.
+
+| File | What it contains |
+|:----|:----|
+| `sub_2024q1.parquet` | One record per filing, including the filer, form and filing date |
+| `num_2024q1.parquet` | Numeric facts with their dates, units and values |
+| `tag_2024q1.parquet` | Definitions of the XBRL tags |
+| `pre_2024q1.parquet` | Where the tagged items appear on the statements |
+
+## Count filings by form
+
+`sub` contains one record for each filing in the DERA financial statement data. The corresponding table in the notes is `sub_notes`. The separate [SEC Submissions project](https://iangow.github.io/sec_submissions/) handles the EDGAR submissions data.
+
+Use `load_dera("sub", "2024q1")` to read the filing records for one quarter. Omit the period to scan all local quarters. The result is a lazy Arrow Dataset in R and a Polars LazyFrame in Python. Here we count filings by form and collect just the five most common forms.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```{r}
+#| results: hide
+library(dera.pq)
+library(dplyr)
+
+forms <- load_dera("sub", "2024q1") |>
+  count(form, sort = TRUE) |>
+  head(5) |>
+  collect()
+forms
+```
+
+### Python
+
+```{python}
+#| results: hide
+import dera_pq as dp
+
+forms = (
+    dp.load_dera("sub", "2024q1")
+    .group_by("form")
+    .len()
+    .sort("len", descending=True)
+    .head(5)
+    .collect()
+)
+print(forms)
+```
+
+:::
+
+```{python}
+#| include: false
+top_forms = forms["form"].to_list()
+counts = forms["len"].to_list()
+```
+
+```{r}
+#| echo: false
+py <- reticulate::py
+stopifnot(identical(forms$form, unlist(py$top_forms)), all(forms$n == unlist(py$counts)))
+knitr::kable(forms, col.names = c("Form", "Filings"), format.args = list(big.mark = ","))
+```
+
+The archive identifies the filing quarter. A 10-K filed in early 2024 may describe a fiscal year that ended in 2023. Use `filed` for the filing date and `period` for the reporting period.
+
+## Filter rows and select columns {#filter-and-select}
+
+Suppose you want the 10-K filings from every quarter in your local repository. Omit the period, filter on `form` and keep just the accession number (`adsh`), filer identifier (`cik`) and filing date (`filed`). The exact match on `"10-K"` excludes amendments filed as `"10-K/A"`.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```{r}
+library(dera.pq)
+library(dplyr)
+
+filings <- load_dera("sub") |>
+  filter(form == "10-K") |>
+  select(adsh, cik, filed)
+
+ten_k <- collect(filings)
+```
+
+### Python
+
+```{python}
+import dera_pq as dp
+import polars as pl
+
+filings = (
+    dp.load_dera("sub")
+    .filter(pl.col("form") == "10-K")
+    .select("adsh", "cik", "filed")
+)
+
+ten_k = filings.collect()
+```
+
+:::
+
+```{python}
+#| include: false
+ten_k_rows = sorted("|".join(map(str, row)) for row in ten_k.iter_rows())
+```
+
+```{r}
+#| include: false
+ten_k_rows <- with(ten_k, paste(adsh, cik, filed, sep = "|"))
+stopifnot(identical(sort(ten_k_rows, method = "radix"), unlist(py$ten_k_rows)))
+fmt <- function(n) format(n, big.mark = ",", scientific = FALSE)
+```
+
+`filings` is a lazy query. Arrow and Polars can read just the four columns the query needs, use `form` to filter the rows and return the other three columns when you call `collect()`. In the repository used to build this guide, the query returns **`r fmt(nrow(ten_k))` filings** for **`r fmt(n_distinct(ten_k$cik))` distinct filers**.
+
+## What is available locally?
+
+Use `local_dera_periods()` to see what you can read from Parquet and `cached_dera()` to see which ZIPs you have downloaded. Both work offline. You can have a ZIP before converting it, and you can keep the Parquet files after removing the ZIP.
+
+| Source | Function |
+|:-------------------------|:--------------------------------|
+| Local Parquet, statements | `local_dera_periods()` |
+| Local Parquet, notes | `local_dera_periods("dera_notes")` |
+| Local ZIPs, statements | `cached_dera()` |
+| Local ZIPs, notes | `cached_dera("dera_notes")` |
+| SEC website, statements | `available_dera()` |
+| SEC website, notes | `available_dera_notes()` |
+
+### Check the local Parquet periods
+
+To see which notes periods are available, list them in chronological order and keep the last three. The results below come from the repository used to build this guide.
+
+::: {.panel-tabset group="language"}
+
+#### R
+
+```{r}
+#| results: hide
+periods <- local_dera_periods("dera_notes")
+recent <- periods |>
+  select(period, n_tables, complete, last_modified_utc) |>
+  tail(3)
+recent
+```
+
+#### Python
+
+```{python}
+#| results: hide
+periods = dp.local_dera_periods("dera_notes")
+recent = periods.select(
+    "period", "n_tables", "complete", "last_modified_utc"
+).tail(3)
+print(recent)
+```
+
+:::
+
+```{python}
+#| include: false
+table_counts = periods["n_tables"].to_list()
+notes_periods = periods["period"].to_list()
+complete_periods = periods["complete"].to_list()
+notes_revisions = periods["last_modified_utc"].fill_null("").to_list()
+```
+
+```{r}
+#| echo: false
+stopifnot(
+  identical(periods$period, unlist(py$notes_periods)),
+  identical(periods$n_tables, unlist(py$table_counts)),
+  identical(periods$complete, unlist(py$complete_periods)),
+  identical(coalesce(periods$last_modified_utc, ""), unlist(py$notes_revisions))
+)
+recent |>
+  mutate(last_modified_utc = format(
+    as.POSIXct(last_modified_utc, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC"),
+    "%Y-%m-%d %H:%M:%S"
+  )) |>
+  knitr::kable(col.names = c("Period", "Tables", "Complete", "SEC revision (UTC)"))
+```
+
+`complete` means all four statement tables or all eight notes tables have readable Parquet footers. Check `missing_tables` and `unreadable_tables` for gaps. A complete period can still have an unknown revision. The listing reports `last_modified_utc` only when all tables agree on the [source ZIP and its revision](articles/cache.qmd#check-the-revision).
+
+If a quarter and one of its months both exist for a table, the inventory shows both. When you read all periods, `load_dera()` warns and uses the quarter for that table. You can still request a month explicitly.
+
+### Find ZIPs you have yet to download
+
+`available_dera()` and `available_dera_notes()` contact the SEC for the ZIP listing and revision dates, regardless of which files you already have. Compare filenames to find ZIPs missing from the cache. Matching filenames can still have different revision dates.
+
+::: {.panel-tabset group="language"}
+
+#### R
+
+```r
+local_zips <- cached_dera()
+dplyr::anti_join(available_dera(), local_zips, by = "file")
+```
+
+#### Python
+
+```python
+local_zips = dp.cached_dera()
+print(dp.available_dera().join(local_zips, on="file", how="anti"))
+```
+
+:::
+
+## Choose ZIPs and tables in Python {#choose-tables}
+
+Suppose you need all four statement tables and just three notes tables for one quarter. Give `update_dera()` the exact SEC filenames in two calls. It checks only those ZIPs. Omit `tables` to get every table in a ZIP.
+
+```python
+dp.update_dera(files=["2024q1.zip"])
+tables = ["num_notes", "dim_notes", "txt_notes"]
+dp.update_dera(files=["2024q1_notes.zip"], tables=tables)
+```
+
+The cache holds each complete ZIP. Python writes every row and column of the selected tables to Parquet. Adding a table to the list on a later run fills the gap. Tables outside the list stay untouched.
+
+Use the same list to check whether all three tables are present locally.
+
+```python
+dp.local_dera_periods("dera_notes", tables=tables)
+```
+
+For a ZIP already on disk, `dp.convert_dera_file(path, tables=tables)` works offline. It converts the selected tables again even if their Parquet files are current.
+
+### How conversion handles parsing problems {#automatic-conversion}
+
+By default, `convert_dera_file()`, `update_dera_file()` and `update_dera()`
+use `strategy="auto"`. Polars writes checked batches to a temporary Parquet
+file with `sink_parquet()`. The converter checks its row count, schema
+and metadata before replacing the local table.
+
+If a batch needs repairs, the converter discards the staged table and
+rereads that ZIP member with the diagnostic reader. This can repeat a
+transfer when using `source="sec"`. For example, a stray quote late in
+the 2014 Q1 numeric notes requires preserving literal quotation marks
+even in earlier records. You can [inspect the result](articles/cache.qmd#check-the-revision)
+with `dera_file_metadata()`. The fields `dera_parse_repairs` and
+`dera_parse_problem_count` describe repairs and remaining problems.
+
+## Read directly from the SEC in Python {#direct-sec}
+
+For a one-off query, request only the compressed ZIP member you need.
+The following example asks for the directory and `sub.txt`. Filtering
+and selecting columns happen locally. Collect the query inside the block.
+
+```python
+import dera_pq as dp
+import polars as pl
+
+with dp.scan_dera_sec("2024q1.zip", table="sub", cache=True) as sub:
+    filings = (
+        sub.filter(pl.col("form") == "10-K")
+        .select("adsh", "cik", "filed")
+        .collect()
+    )
+```
+
+With `cache=True` the reader first compares the cached ZIP’s size and
+directory bytes with the live SEC version. The directory includes a CRC
+for every member. A match allows the reader to open the local ZIP even
+without a metadata sidecar. A missing or different ZIP stays untouched.
+The default `scan_dera_sec()` bypasses the cache. Every new scan can
+transfer the member again. Only a complete read verifies its CRC.
+
+To work offline, replace the first line of the block with
+`with dp.scan_dera_zip("2024q1.zip", table="sub", streaming=True) as sub:`.
+Both readers stream the same batches and repair stray opening quotes in
+notes and extra tabs in the text field.
+
+## Keep one table current {#one-table}
+
+To maintain a complete table, use the updater. This example checks the
+revision of a single notes ZIP and writes only the numeric notes.
+
+```python
+updates = dp.update_dera(
+    files="2024q1_notes.zip", tables="num_notes", source="sec"
+)
+path = dp.dera_data_dir() / "dera_notes" / "num_notes_2024q1.parquet"
+metadata = dp.dera_file_metadata(path)
+print(metadata["last_modified_utc"])
+```
+
+`last_modified_utc` is the SEC ZIP revision. If a table’s source and
+revision agree, `update_dera()` skips it. A second run on unchanged
+files returns an empty frame. To rebuild after a parser fix, use `force=True`.
+Add `archive=True` to [keep the previous Parquet file](articles/cache.qmd#parquet-archives).
+Keep filtered Polars exports outside the repository.
+
+| Python update option | How the updater gets a changed table |
+|:--|:--|
+| `source="zip"` (default) | Download and cache the full ZIP or reuse a current copy. |
+| `source="sec"` | Read a matching cached ZIP or request individual members. |
+| `source="sec", cache=False` | Always request the required members from the SEC. |
+
+Omit `files` to check every period in the appropriate SEC listing.
+For example, `dp.update_dera(tables="num_notes", source="sec")`
+covers the full notes history and can transfer many gigabytes.
+The [CLI](cli.qmd) also supports single-file updates and dry runs.
+
+## Read a ZIP directly in Python {#read-a-zip}
+
+For a one-off calculation you can skip the Parquet conversion. Pass a local ZIP path or a filename in the shared cache. With `table="sub"`, `scan_dera_zip()` gives you one Polars LazyFrame. For example, keep all the columns for filings on Form 10-K.
+
+```python
+import dera_pq as dp
+import polars as pl
+
+with dp.scan_dera_zip("2024q1.zip", table="sub", streaming=True) as sub:
+    filings = (
+        sub
+        .filter(pl.col("form") == "10-K")
+        .collect(engine="streaming")
+    )
+```
+
+`streaming=True` feeds records from the ZIP straight into Polars in batches. The query starts reading `sub.txt` when you collect it. A small `head()` can stop early. Finding every 10-K requires reading the entire member.
+
+`engine="streaming"` tells Polars how to execute the query. The result of
+`collect()` must still fit in memory.
+
+Filter early and select just the columns you need. For example, a
+`num_notes` query that filters on `tag`, `adsh` or `qtrs` can skip date
+and amount conversions for discarded rows. The reader still checks the
+structure of each block it reads. This also applies to `scan_dera_sec()`.
+
+For a large extract, use `sink_parquet()` inside the `with` block. For
+example, you can save facts reported at a point in time without collecting
+the full result in memory.
+
+```python
+with dp.scan_dera_zip("2024q1.zip", table="num", streaming=True) as num:
+    (
+        num.filter(pl.col("qtrs") == 0)
+        .select("adsh", "ddate", "tag", "value", "uom")
+        .sink_parquet("instant_facts.parquet")
+    )
+```
+
+Keep the extract outside `DATA_DIR/dera` and `DATA_DIR/dera_notes`.
+Use `convert_dera_file()` or `update_dera()` for complete tables with
+SEC revisions and parsing diagnostics.
+
+If you need the exact wording of notes, use the converted Parquet table.
+On a malformed member the converter can reread the entire table with
+literal quotes. A one-pass scan repairs individual fields and can remove
+quotes around a word at the start of a footnote.
+
+If you need the entire table in memory, `dp.read_dera_zip("2024q1.zip", table="sub")` returns a DataFrame.
+
+Both ZIP readers check that each physical line yields one record, look for unmatched quotes in numeric notes and verify the columns and types in each batch when streaming. To repeat a query after a full checked scan of the same members and ZIP revision, you can pass `streaming=True, validate=False`. A short `head()` can leave later records unchecked. Without these checks malformed records can merge silently. The readers still check member names and headers, apply notes repairs and stop on parsing errors.
+
+To use several tables together, pass `tables`. The result is a dictionary keyed by table name. For example, use the filing identifiers in `sub` to select numeric facts in `num`.
+
+```python
+with dp.scan_dera_zip("2024q1.zip", tables=["sub", "num"]) as tables:
+    ten_k = tables["sub"].filter(pl.col("form") == "10-K")
+    facts = (
+        tables["num"]
+        .join(ten_k.select("adsh"), on="adsh", how="semi")
+        .select("adsh", "tag", "value")
+        .collect(engine="streaming")
+    )
+```
+
+Omitting both arguments gives you a dictionary with all the tables in the ZIP. For large notes files, select the tables you need and filter early. A filter on `tag` can spare Polars the work of converting long text values for unrelated tags.
+
+Both functions work offline. Collect lazy queries inside the `with` block. Choose how to handle the selected members based on how often you need them.
+
+- With `streaming=True`, each query decompresses the member again. This saves temporary disk space.
+- By default, the reader extracts each selected member once to a temporary file and removes it on exit. This works well for repeated queries. Use this mode if streaming encounters malformed records that need repair.
+- For repeated analysis across periods, the [local Parquet tables](#filter-and-select) avoid unpacking the ZIPs on each run.
+
+## Keep the repository current
+
+With no arguments, `update_dera()` checks all statement quarters. The first full update can download many gigabytes. Each subsequent update compares SEC revision dates with the metadata in the Parquet files and selects missing or changed quarters. The update checks the SEC listing itself.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```r
+updates <- update_dera()
+```
+
+### Python
+
+```python
+updates = dp.update_dera()
+```
+
+:::
+
+See [Sharing a ZIP cache](articles/cache.qmd) to move between languages and [Which filings do the notes add?](articles/filing-coverage.qmd) to compare the two data sets.

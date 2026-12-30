@@ -1,21 +1,10 @@
 #!/usr/bin/env Rscript
 
-# Build pkgdown locally and publish the rendered static site to gh-pages.
-# This avoids running large SEC downloads or data summaries on GitHub Actions.
-script_path <- commandArgs(FALSE)
-script_path <- sub("^--file=", "", script_path[grepl("^--file=", script_path)][1])
-pkg_dir <- if (!is.na(script_path)) {
-  normalizePath(file.path(dirname(script_path), ".."))
-} else {
-  normalizePath(getwd())
+# Separate, explicit publishing step for a previously reviewed Quarto build.
+script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
+setwd(file.path(dirname(normalizePath(script)), "..", "site"))
+if (!file.exists("_site/index.html")) {
+  stop("Render and review the site with Rscript scripts/build-site.R first.")
 }
-
-pkgdown::deploy_to_branch(
-  pkg = pkg_dir,
-  branch = "gh-pages",
-  remote = "origin",
-  clean = TRUE,
-  github_pages = TRUE,
-  install = TRUE,
-  new_process = FALSE
-)
+status <- system2("quarto", c("publish", "gh-pages", "--no-render"))
+if (status != 0) stop("Quarto publication failed.", call. = FALSE)

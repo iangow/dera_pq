@@ -1,0 +1,70 @@
+---
+title: Command line
+subtitle: Check local data, preview a change and update one table.
+---
+
+Installing the Python package provides `dera-pq`. You can also run
+`python -m dera_pq`. In a uv project, prefix either command with `uv run`.
+The commands never prompt. Set [project defaults](getting-started.qmd#sec-access)
+before downloading.
+
+## Inspect local data
+
+These commands work offline. The first reports effective directories
+and whether a contact is configured. It keeps the contact private.
+
+```sh
+dera-pq doctor --json
+dera-pq cached --dataset dera_notes
+dera-pq inventory --dataset dera_notes --table num_notes
+dera-pq check 2024q1 --dataset dera_notes --table num_notes --json
+```
+
+`check` reads the Parquet footer. It exits with 0 if all requested tables
+are readable, 1 for missing or unreadable data and 2 for an error.
+Repeat `--table` to request several tables. The default dataset is `dera`.
+
+## Maintain a table
+
+Start with a dry run to inspect the destination. It works offline and
+does not create files. Remove `--dry-run` to check the SEC revision and
+write missing or outdated tables.
+
+```sh
+dera-pq update 2024q1_notes.zip --source sec --table num_notes --dry-run
+dera-pq update 2024q1_notes.zip --source sec --table num_notes --json
+```
+
+The [direct reader](getting-started.qmd#direct-sec) reuses a matching
+cached ZIP. Use `--no-cache` to bypass it. Omit `--source sec` to download
+and cache a full ZIP. Add `--force` after a parser correction even when
+the SEC revision is unchanged.
+
+Use `--archive` with `convert` or `update` to [save replaced Parquet
+files](articles/cache.qmd#parquet-archives). This works with either source
+and with `--no-cache`. On `download` or `update` the same flag also saves
+any replaced cached ZIP and its metadata.
+
+```sh
+dera-pq update 2014q1_notes.zip --table num_notes --source sec --force --archive
+```
+
+```sh
+dera-pq metadata "$DATA_DIR/dera_notes/num_notes_2024q1.parquet" --json
+```
+
+Here `DATA_DIR` must be exported to your shell. You can also use a literal
+file path. The SEC’s `last_modified_utc` identifies the revision.
+
+## Other commands
+
+| Command | Source | Result |
+|:--|:--|:--|
+| `available` | SEC website | ZIPs and revisions |
+| `download 2024q1.zip` | SEC website | Full ZIP in the shared cache |
+| `convert ./2024q1.zip --table sub` | Local ZIP | Rebuilt Parquet table |
+| `guide` | Installed package | [Offline guide for agents](llms.txt) |
+
+For scripts, `--json` sends data to standard output and runtime errors
+to standard error. An up-to-date `update` returns `[]`. Use `dera-pq
+update --help` for the full set of options.

@@ -1,15 +1,75 @@
-# Development version
+# dera.pq and dera-pq 0.1.0 (unreleased)
+
+## Reading and configuring data
+
+* Omit the local conversion time from Parquet metadata so rebuilding at
+  a different time leaves the metadata unchanged. Both packages use the
+  SEC ZIP's `last_modified_utc` to decide whether to update.
+
+* Fix silent row loss in the R notes reader when a stray opening quote
+  absorbs subsequent lines. Record the first merged row and retry with
+  literal quotes before repairing extra tabs. Rebuild affected older
+  Parquet files explicitly, since their SEC revision dates have not changed.
+* Preserve large whole amounts in the R numeric notes reader when the
+  SEC appends a decimal point and trailing zeros.
+* Add `cached_dera()` for inspecting local ZIPs offline. The
+  `available_dera*()` functions query the SEC website.
+* Add `local_dera_periods()` in both languages to list local Parquet periods,
+  flag missing or unreadable tables and report the shared SEC revision.
+* Add `load_dera()` for lazy local reads with Arrow in R and Polars in Python.
+  Select one source period or scan all available periods for a table.
+* Use `RAW_DATA_DIR` for the shared ZIP cache when set. Add `dera_cache_dir()`
+  in R and `dera_data_dir()` in Python. Both packages support project `.env`
+  settings. R gives existing session settings priority.
 
 ## R downloads
 
 * Resume interrupted ZIP transfers using HTTP validators and retry transient
   failures. Verify each member before replacing a cached archive. This applies
   to both standard statements and notes.
+* Optionally retain superseded ZIPs and metadata under timestamped cache
+  subdirectories with `archive = TRUE`. R and Python keep the SEC filenames.
 
 ## Python
 
+* Use `strategy="auto"` for conversion and updates by default. Write checked
+  batches with Polars `sink_parquet()` and retry individual members with
+  the existing diagnostic reader when parsing problems arise. Keep the
+  Arrow schema and SEC revision metadata readable from both languages.
+* Use 8 MiB Arrow input blocks for Python notes conversions and updates,
+  including diagnostic retries. Keep 16 MiB for `txt_notes` and `sub_notes`.
+* Use `archive=True` on conversion or update to save replaced Parquet
+  files by the old SEC ZIP revision. The CLI accepts `--archive`.
+  Repeated builds reuse byte-identical archived copies.
+* Scan individual members with `scan_dera_sec()` or set `source="sec"`
+  in the update functions to maintain selected tables without downloading
+  full ZIPs. A matching local ZIP can supply the same member bytes.
+* Let streaming ZIP and SEC queries filter on filing identifiers and
+  other selection fields before converting dates and amounts. Parse
+  numeric tables in parallel within each decompressed block.
+* Share streaming repairs for extra tabs and unmatched quotes in notes
+  between local and SEC reads.
+* Add the `dera-pq` command with an offline guide, local diagnostics,
+  JSON output, dry runs and selected updates.
+
+* Optionally reuse a cached ZIP without contacting the SEC for its
+  revision with `check_revision=False`. Revision checks remain the default.
 * Add the separate `dera-pq` distribution in `python/` for local standard
   statement conversion with Polars, plus cross-language tests and benchmarks.
+* Discover and download standard and notes ZIPs using the R cache, including
+  resumable partial transfers, retries, validation and optional archiving.
+* Convert quarterly and monthly notes in Python. Pass `files` to
+  `update_dera()` to limit SEC requests to named ZIPs. Use `tables` to
+  select tables for conversion, incremental updates and local inventories.
+  The default selects every table in the requested ZIPs.
+* Read selected ZIP members directly into Polars with `read_dera_zip()`
+  or filter and select columns before collecting with `scan_dera_zip()`.
+  Pass `table` for one frame or `tables` for a dictionary of frames.
+  Lazy scans allow filters on form and tag before converting other columns.
+* Pass `streaming=True` to either ZIP reader to decompress records in
+  batches without temporary files. The reader checks record counts,
+  numeric note quotes and batch schemas by default. Pass `validate=False`
+  to skip these checks on previously validated streams.
 
 # dera.pq 0.0.1.9000 (2026-05-31)
 

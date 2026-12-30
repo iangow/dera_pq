@@ -1,196 +1,190 @@
 ---
-title: "Getting SEC DERA XBRL data"
+title: Working with the notes
+subtitle: Build a notes repository and query it with Arrow or Polars.
+engine: knitr
 ---
 
-```{r}
-#| include: false
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment = "#>",
-  eval = TRUE
-)
-```
+The SEC publishes [Financial Statement and Notes Data Sets](https://www.sec.gov/data-research/financial-statement-notes-data-sets) with text, dimensional information and relationships between facts. They also cover a wider range of filings than the [Financial Statement Data Sets](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets).
 
-The SEC publishes two bulk XBRL data sets that are useful for financial
-statement research:
+Both packages list and download notes ZIPs, convert them to Parquet and read the resulting tables.
 
-- [Financial Statement Data Sets](https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets)
-- [Financial Statement and Notes Data Sets](https://www.sec.gov/data-research/financial-statement-notes-data-sets)
+## Find the source ZIP
 
-The `dera.pq` package downloads those zip files and writes their component
-tables as Parquet files in a local `DATA_DIR` repository. It is based on the
-workflow originally described in Ian Gow's note "Getting SEC EDGAR XBRL data,"
-but packages the update logic and stores source-file metadata in each Parquet
-file rather than in a separate sidecar table.
+[Set up SEC access and a data directory](../getting-started.qmd#sec-access), then list the notes ZIPs on the SEC website. The results include each ZIP’s revision date regardless of what you have cached locally.
 
-## Setup
+::: {.panel-tabset group="language"}
 
-SEC automated-access guidance asks users to provide a descriptive user agent
-that includes contact information. `dera.pq` resolves this value from an
-explicit argument, the `SEC_USER_AGENT` environment variable, or
-`getOption("HTTPUserAgent")`. In an interactive session, if no valid value can
-be resolved, the package asks for one and offers to store it in project-level
-`.Renviron` or user-level `~/.Renviron`.
+### R
 
-```{r}
-#| eval: false
+```r
 library(dera.pq)
-
-dera_set_user_agent("your_name@email_provider.com")
-```
-
-The package writes Parquet files under a local data repository identified by
-`DATA_DIR`. You can set this explicitly:
-
-```{r}
-#| eval: false
-Sys.setenv(DATA_DIR = "~/Dropbox/pq_data")
-```
-
-or let `dera_data_dir()` resolve or prompt for the directory:
-
-```{r}
-#| eval: false
-dera_data_dir()
-```
-
-The resulting layout is:
-
-```text
-<DATA_DIR>/dera/
-<DATA_DIR>/dera_notes/
-```
-
-## Listing available source files
-
-The file-listing helpers scrape the SEC pages and issue `HEAD` requests for
-each zip file so the returned table includes source `Last-Modified` metadata.
-The `last_modified_utc` column is a canonical UTC representation used for
-timezone-stable update checks.
-
-```{r}
-#| eval: false
-available_dera()
 available_dera_notes()
 ```
 
-For code that parameterizes over the two data sets, use:
+### Python
 
-```{r}
-#| eval: false
-available_dera_files("dera")
-available_dera_files("dera_notes")
+```python
+import dera_pq as dp
+
+print(dp.available_dera_notes())
 ```
 
-## Updating all files
+:::
 
-The high-level update functions compare SEC source metadata with metadata
-embedded in the local Parquet files. A zip file is downloaded only when its SEC
-`Last-Modified` timestamp is newer or when one or more expected Parquet files
-are missing.
+Use the exact filenames in the listing. The SEC supplies both quarterly and monthly archives. Some names have an additional numeric suffix.
 
-```{r}
-#| eval: false
-update_dera()
-update_dera_notes()
-```
+## Convert the notes
 
-This replaces the manual workflow of downloading a zip file, opening each
-tab-delimited file, specifying column types, converting date fields, and writing
-each table to Parquet. Those details are still important, but they now live in
-the package table specifications and update functions rather than in an analysis
-script.
+Start with the first quarter of 2024. Either call downloads the archive and writes its eight tables under `DATA_DIR/dera_notes/`.
 
-`update_dera()` writes the standard Financial Statement Data Set tables:
-`sub`, `tag`, `num`, and `pre`.
+::: {.panel-tabset group="language"}
 
-`update_dera_notes()` writes the Financial Statement and Notes tables:
-`sub_notes`, `tag_notes`, `dim_notes`, `num_notes`, `txt_notes`, `ren_notes`,
-`pre_notes`, and `cal_notes`.
+### R
 
-## Updating one source file
-
-The repository-level functions call lower-level functions that update a single
-SEC zip file:
-
-```{r}
-#| eval: false
-update_dera_file("2024q1.zip")
+```r
 update_dera_notes_file("2024q1_notes.zip")
 ```
 
-These are useful for testing a new period, repairing a missing period, or
-building a small local sample.
+### Python
 
-## Embedded Parquet metadata
-
-Each Parquet file written by `dera.pq` includes source metadata in the Parquet
-schema metadata. The package stores the raw SEC header for auditability and a
-parsed UTC timestamp for comparison.
-
-```{r}
-#| eval: false
-path <- file.path(Sys.getenv("DATA_DIR"), "dera_notes", "sub_notes_2024q1.parquet")
-dera_file_metadata(path)
+```python
+dp.update_dera_file("2024q1_notes.zip")
 ```
 
-Typical metadata fields include:
+To convert fewer tables, [supply a list of names](../getting-started.qmd#choose-tables) with the `_notes` suffix.
 
-- `dera_dataset`
-- `dera_source_file`
-- `dera_source_url`
-- `last_modified`
-- `last_modified_utc`
+:::
 
-The UTC field avoids false update decisions when code is run in sessions with
-different local time zones.
+R and Python can [use the same cache](cache.qmd).
 
-## Working with the Parquet files
+| Table | Contents |
+|:-----|:---------|
+| `sub_notes` | Submission details and identifiers |
+| `tag_notes` | Tag definitions |
+| `num_notes` | Numeric facts |
+| `txt_notes` | Text facts |
+| `dim_notes` | Dimensions that qualify facts |
+| `ren_notes` | Report information |
+| `pre_notes` | Presentation relationships |
+| `cal_notes` | Calculation relationships |
 
-Once created, the Parquet files can be read by Arrow, DuckDB, Polars, or other
-tools. 
+## Look up a filing
 
-### Using R
+Suppose you want Apple’s 10-Q. Filter the filing records in `sub_notes` by the company’s Central Index Key (CIK) and form. Keep the accession number, `adsh`, to look up facts for that particular filing.
 
-In R, you could use `load_parquet()` from my `farr` package.
+::: {.panel-tabset group="language"}
 
-```{r}
-#| eval: true
-library(dplyr, warn.conflicts = FALSE)
-library(farr, warn.conflicts = FALSE)
-library(DBI)
-
-db <- dbConnect(duckdb::duckdb())
-
-sub_notes <- load_parquet(db, "sub_notes_*", "dera_notes")
-
-sub_notes |> 
-  arrange(desc(accepted)) |> 
-  select(adsh, cik, name, form, accepted)
-```
-
-See the [published R edition](https://iangow.github.io/far_book/) of *Empirical Research in Accounting: Tools and Methods* for more examples using `farr` and Parquet files.
-
-### Using Python Polars
-
-In Python Polars, the same repository can be scanned using `era_pl`:
+### R
 
 ```{r}
-#| include: false
-reticulate::use_virtualenv(here::here(".venv"), required = TRUE)
+#| results: hide
+library(dera.pq)
+library(dplyr)
+
+filing <- load_dera("sub_notes", "2024q1") |>
+  filter(cik == 320193, form == "10-Q") |>
+  select(adsh, name, filed, accepted) |>
+  collect()
+filing
 ```
+
+### Python
 
 ```{python}
-from era_pl import load_parquet
+#| results: hide
+import dera_pq as dp
+import polars as pl
 
-sub_notes = load_parquet("sub_notes_*", "dera_notes")
-
-(
-    sub_notes
-    .sort("accepted", descending=True) 
-    .select("adsh", "cik", "name", "form", "accepted")
-    .show()
+filing = (
+    dp.load_dera("sub_notes", "2024q1")
+    .filter(pl.col("cik") == 320193, pl.col("form") == "10-Q")
+    .select("adsh", "name", "filed", "accepted")
+    .collect()
 )
+print(filing)
 ```
 
-See the [Python Polars edition](https://iangow.github.io/era_pl_book/) of *Empirical Research in Accounting: Tools and Methods* for more examples using `era_pl` and Parquet files.
+:::
+
+```{python}
+#| include: false
+accession = filing.item(0, "adsh")
+accepted_epoch = int(filing.item(0, "accepted").timestamp())
+```
+
+```{r}
+#| echo: false
+py <- reticulate::py
+stopifnot(nrow(filing) == 1, filing$adsh == py$accession,
+          as.numeric(filing$accepted) == py$accepted_epoch)
+filing$accepted <- format(filing$accepted, tz = "America/New_York", usetz = TRUE)
+knitr::kable(filing, col.names = c("Accession number", "Filer", "Filed", "Accepted"))
+```
+
+The filing date and acceptance timestamp serve different purposes. The latter records when EDGAR accepted the submission. Both packages represent that timestamp in New York time.
+
+For a comparison of every accession in the quarter, see [Which filings do the notes add?](filing-coverage.qmd).
+
+## Update all available periods
+
+The initial download can be large. Subsequent runs check the revision metadata of the component files and process only missing or changed periods.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```r
+updates <- update_dera_notes()
+```
+
+By default this also moves Parquet files for periods that disappear from the SEC listing to `dera_notes/archive/`. Set `archive_orphans = FALSE` to leave those files in place.
+
+### Python
+
+```python
+files = dp.available_dera_notes()["file"]
+updates = dp.update_dera(files=files)
+```
+
+Python leaves other local periods in place. To choose particular periods, supply just those filenames.
+
+:::
+
+## Read across periods
+
+Use `local_dera_periods("dera_notes")` to see which quarters and months you have converted. It shows both periods if a monthly file overlaps a quarter. When you omit the period, `load_dera("sub_notes")` scans the local filing records, skips archived files and prefers the quarter if both exist. To read a monthly file on its own, use `load_dera("sub_notes", "2025_10")`.
+
+If both a quarter and a month within that quarter exist for a table, the reader warns and uses the quarterly file. A monthly revision may contain different filings. You can still read that month explicitly. Neither file is moved or changed.
+
+These examples return the ten most recently accepted filings.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```r
+load_dera("sub_notes") |>
+  select(adsh, cik, name, form, accepted) |>
+  arrange(desc(accepted)) |>
+  head(10) |>
+  collect()
+```
+
+For more examples using `farr::load_parquet()` and DuckDB, see the [R edition of *Empirical Research in Accounting*](https://iangow.github.io/far_book/).
+
+### Python
+
+```python
+latest = (
+    dp.load_dera("sub_notes")
+    .select("adsh", "cik", "name", "form", "accepted")
+    .sort("accepted", descending=True, nulls_last=True)
+    .head(10)
+    .collect()
+)
+print(latest)
+```
+
+For examples using `era_pl.load_parquet()`, see the [Python Polars edition of *Empirical Research in Accounting*](https://iangow.github.io/era_pl_book/).
+
+:::

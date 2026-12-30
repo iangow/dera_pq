@@ -1,19 +1,107 @@
 # Converting complete SEC financial statement archives
 
-**Use `strategy="memory"` for standard quarterly ZIPs when RAM permits.**
-It was the fastest method on all six quarters and needed no temporary
-text files. For 2024q1 it converted 4,247,406 rows in 2.797 seconds,
-versus 3.129 seconds using a temporary file and 5.864 seconds in R.
-The speedup over R ranged from 2.03× to 2.35×.
+## Automatic conversion
 
-Peak resident memory was the trade-off. For 2024q1 the three methods
-used 3,404, 2,651 and 2,106 MiB respectively. On the five larger quarters
-the temporary-file option reduced Python peak memory by 624–1,074 MiB.
-Use that option under memory pressure and budget disk space for the
-largest uncompressed member plus the Parquet outputs. Reassess before
-extending the converter to the larger notes data.
+The current default, `strategy="auto"`, writes checked batches with Polars
+`sink_parquet()`. If a batch needs repair, the converter rereads that ZIP
+member with the previous diagnostic reader. The table compares the default
+with `strategy="memory"`, which uses the diagnostic reader from the start.
+Both strategies use the same input block sizes for notes.
 
-## Results
+These are medians of three local conversions per method and table in
+separate Python processes with four Polars threads. Each run starts from
+a cached ZIP and ends with the completed Parquet file. Times exclude
+network transfers, interpreter startup and the subsequent comparison.
+Memory is peak resident memory for the process.
+
+| Table | Period | Rows | Auto (s) | Diagnostic (s) | Auto (MiB) | Diagnostic (MiB) |
+|:--|:--|--:|--:|--:|--:|--:|
+| `num` | 2024 Q1 | 3,428,694 | 1.04 | 2.15 | 384 | 3,611 |
+| `num_notes` | 2024 Q1 | 9,101,360 | 4.57 | 6.98 | 712 | 637 |
+| `txt_notes` | 2024 Q1 | 1,443,193 | 1.20 | 3.63 | 918 | 1,035 |
+| `num_notes` | 2014 Q1 | 8,045,718 | 6.92 | 7.73 | 767 | 675 |
+
+The 2014 Q1 run retried the member after encountering a malformed quote
+on line 3,436,604. Both strategies produced byte-identical files and
+preserved the 20 footnotes whose quotation marks differed in an earlier
+one-pass experiment.
+
+We compared every value, row order, Arrow types and metadata across the
+four statements and eight notes tables for 2024 Q1, the 2014 Q1 numeric
+notes and the 2015 Q1 text notes. All 14 comparisons matched. Neither
+strategy changed the existing repository during the tests.
+
+To time a selected table on macOS, run this in a fresh process from
+`python/` with `POLARS_MAX_THREADS=4` and `RAW_DATA_DIR` set to the ZIP root. Repeat
+with `strategy="memory"` for the diagnostic reader.
+
+```python
+import resource
+from tempfile import TemporaryDirectory
+from time import perf_counter
+
+import dera_pq as dp
+
+path = dp.dera_cache_dir("dera_notes") / "2014q1_notes.zip"
+with TemporaryDirectory() as out:
+    start = perf_counter()
+    files = dp.convert_dera_file(
+        path, out, tables="num_notes", strategy="auto"
+    )
+    print(perf_counter() - start, "seconds")
+    print(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 2**20, "MiB")
+    print(dp.dera_file_metadata(files["num_notes"])["dera_parse_repairs"])
+```
+
+## Input block size for notes
+
+Python uses 8 MiB blocks for `num_notes`, `pre_notes`, `tag_notes`,
+`dim_notes`, `cal_notes` and `ren_notes`. It uses 16 MiB for `txt_notes`
+and `sub_notes`. These settings apply to local ZIP and direct SEC
+conversions, including diagnostic retries.
+
+We varied the size of the input blocks Arrow reads from the ZIP member
+and kept the Polars Parquet row group size fixed for each table. The
+figures are medians of three `strategy="auto"` conversions per setting
+for 2024 Q1. Each time is in seconds and peak resident memory is in MiB.
+
+| Table | Rows | Time, 16 MiB | Time, 8 MiB | Peak, 16 MiB | Peak, 8 MiB |
+|:--|--:|--:|--:|--:|--:|
+| `num_notes` | 9,101,360 | 4.43 | 4.56 | 1,165 | 707 |
+| `pre_notes` | 6,279,813 | 1.61 | 1.65 | 1,148 | 686 |
+| `tag_notes` | 1,012,939 | 0.38 | 0.37 | 768 | 627 |
+| `dim_notes` | 703,169 | 0.19 | 0.18 | 497 | 384 |
+| `cal_notes` | 878,377 | 0.24 | 0.23 | 533 | 445 |
+| `ren_notes` | 519,609 | 0.24 | 0.24 | 638 | 518 |
+| `sub_notes` | 24,364 | 0.08 | 0.08 | 202 | 203 |
+| `txt_notes` | 1,443,193 | 1.01 | 1.46 | 773 | 864 |
+
+All eight 2024 Q1 outputs were byte-identical across block sizes.
+Smaller blocks cut peak memory by about 40% for `num_notes` and
+`pre_notes`. For `txt_notes`, 16 MiB was faster and used less memory in
+2024 Q1, 2025 Q1 and March 2026. The `sub_notes` member fit in a single
+block at either size in all three periods.
+
+The 2015 Q1 `txt_notes` member required quote and tab repairs. In a single
+comparison, 8 MiB used 651 MiB of peak memory and 16 MiB used 1,008 MiB.
+Both took about six seconds and produced the same values and diagnostics.
+
+If a record crosses two 8 MiB block boundaries, the reader retries
+that member with 16 MiB blocks.
+
+The diagnostic writer produces a Parquet row group per input batch for
+numeric notes. For the repaired 2014 Q1 `num_notes` table, switching from
+16 MiB to 8 MiB increased the file size from 109 to 113 MiB. All values,
+row order, types and metadata matched, including the repair diagnostics.
+
+## Earlier full-quarter comparison
+
+The original six-quarter benchmark below predates `strategy="auto"`.
+It compares two Python strategies that remain available with the R
+reader. For 2024 Q1, `strategy="memory"` converted all four tables in
+2.797 seconds, versus 3.129 seconds using a temporary file and 5.864
+seconds in R. The temporary-file alternative reduced peak memory by
+624–1,074 MiB on the five larger quarters.
 
 The first table reports compressed inputs, the sum of the four uncompressed
 members and Parquet output sizes in MiB. Both Python methods produced the
@@ -59,7 +147,7 @@ total.
 | 2025q3 | tempfile | 3.339 (3.302–3.360) | 4.505 | 2,964.0 | 517.1 | 1.36 | 1.347 | 0.627 | 1.339 |
 | 2025q3 | memory | 3.039 (2.809–3.180) | 4.650 | 3,587.7 | 0.0 | 1.49 | 0.852 | 0.614 | 1.519 |
 
-## Correctness
+### Correctness
 
 Each Python method matched the R conversion on 24 tables, totaling
 21,326,990 rows and 213,694,271 cells per method. Comparisons covered
@@ -100,7 +188,7 @@ reported measurements include the compatibility check.
 The checks establish parity for these inputs. New SEC layouts and other
 malformed text may require additional fixtures.
 
-## Method and limitations
+### Method and limitations
 
 * Apple M4 Pro, 14 CPU cores, 24 GiB RAM, macOS 27.4 arm64. ZIPs,
   temporary files and output were on the same external OWC3 volume.
@@ -135,7 +223,7 @@ malformed text may require additional fixtures.
   and accounting transformations answer a different question. The earlier
   one-second filtered extraction is excluded from these comparisons.
 
-## Reproduction
+### Reproduction
 
 Run from `python/` with the R package dependencies and `jsonlite` installed.
 The example assumes a POSIX system with `wait4`, local ZIPs under

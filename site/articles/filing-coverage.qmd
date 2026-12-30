@@ -1,0 +1,179 @@
+---
+title: "Which filings do the notes add?"
+subtitle: "Comparing the two SEC DERA data sets for the first quarter of 2024"
+engine: knitr
+---
+
+```{r}
+#| include: false
+library(dplyr, warn.conflicts = FALSE)
+fmt <- function(n) format(n, big.mark = ",", trim = TRUE, scientific = FALSE)
+show_table <- function(data, headings, align) {
+  knitr::kable(data, col.names = headings, align = align,
+               format.args = list(big.mark = ","))
+}
+```
+
+The SEC publishes both *Financial Statement Data Sets* and *Financial Statement and Notes Data Sets*. If you already have the statements, do the notes just add detail to the same filings?
+
+```{r}
+#| label: read-submissions
+#| include: false
+library(dplyr)
+library(dera.pq)
+
+cols <- c("adsh", "form", "cik", "filed")
+statements <- load_dera("sub", "2024q1") |> select(all_of(cols)) |> collect()
+notes <- load_dera("sub_notes", "2024q1") |> select(all_of(cols)) |> collect()
+
+check_key <- function(x) {
+  stopifnot(!anyNA(x$adsh), !anyDuplicated(x$adsh))
+}
+check_key(statements)
+check_key(notes)
+
+extra <- anti_join(notes, statements, by = "adsh")
+missing <- anti_join(statements, notes, by = "adsh")
+by_form <- extra |> count(form, sort = TRUE)
+```
+
+```{r}
+#| include: false
+stopifnot(nrow(missing) == 0, nrow(extra) > 0)
+n8k <- sum(extra$form == "8-K")
+pct <- sprintf("%.1f%%", 100 * n8k / nrow(extra))
+```
+
+In the first quarter of 2024, the notes cover **`r fmt(nrow(notes))` filings**, including all `r fmt(nrow(statements))` in the statements. Of the `r fmt(nrow(extra))` additional filings, **`r pct` are Form 8-K**. These counts refer to the quarter in which the submissions appear in the SEC files. A company's reporting period can end in an earlier quarter.
+
+## One company, four filings
+
+Take Apple (CIK 320193). A search of the statements finds its 10-Q. The notes also include two current reports and the proxy statement. Matching on the company identifier alone would obscure the difference.
+
+```{r}
+#| echo: false
+apple <- notes |>
+  filter(cik == 320193) |>
+  arrange(filed, adsh) |>
+  transmute(filed, form, adsh,
+            coverage = if_else(adsh %in% statements$adsh, "Both", "Notes only"))
+stopifnot(nrow(apple) == 4, sum(apple$coverage == "Both") == 1,
+          all(apple$form[apple$coverage == "Both"] == "10-Q"),
+          setequal(apple$form, c("10-Q", "8-K", "DEF 14A")))
+show_table(apple, c("Filed", "Form", "Accession number", "Coverage"), "llll")
+```
+
+## Which forms account for the difference?
+
+The two DERA tables, `sub` and `sub_notes`, identify each filing by its accession number, `adsh`. We check that this key is present and unique in each table, then use an anti-join to find filings that appear only in the notes. Reversing the join checks for filings that appear only in the statements.
+
+```{r}
+#| echo: false
+forms <- by_form |> slice_head(n = 5) |> pull(form)
+counts <- bind_rows(statements, extra) |>
+  mutate(form = if_else(form %in% forms, form, "Other forms"),
+         standard = adsh %in% statements$adsh) |>
+  group_by(form) |>
+  summarise(statements = sum(standard), notes = n(), extra = sum(!standard)) |>
+  arrange(match(form, forms))
+totals <- counts |> summarise(form = "Total", across(where(is.numeric), sum))
+stopifnot(totals$notes == nrow(notes), totals$extra == nrow(extra))
+show_table(bind_rows(counts, totals),
+           c("Form", "Statements", "Notes", "Notes only"), "lrrr")
+```
+
+Even the smaller data set includes `r fmt(sum(statements$form == "8-K"))` filings on Form 8-K. Excluding whole form types would therefore give the wrong answer. Match filings first, then count the unmatched submissions by form.
+
+## Reproduce the comparison
+
+Use `load_dera()` to open each table of filing records. We select the four columns needed for this comparison before reading the rows. See [Get started](../getting-started.qmd) and [Working with the notes](getting-dera-notes.qmd) to create the files.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```{r}
+#| ref.label: read-submissions
+#| eval: false
+```
+
+```{r}
+#| results: hide
+nrow(missing)
+head(by_form, 5)
+notes |>
+  filter(cik == 320193) |>
+  arrange(filed) |>
+  mutate(in_statements = adsh %in% statements$adsh)
+```
+
+### Python
+
+```{python}
+#| results: hide
+import dera_pq as dp
+import polars as pl
+
+cols = ["adsh", "form", "cik", "filed"]
+statements = dp.load_dera("sub", "2024q1").select(cols).collect()
+notes = dp.load_dera("sub_notes", "2024q1").select(cols).collect()
+
+for table in (statements, notes):
+    assert table["adsh"].null_count() == 0
+    assert table["adsh"].n_unique() == table.height
+
+extra = notes.join(statements, on="adsh", how="anti")
+missing = statements.join(notes, on="adsh", how="anti")
+by_form = extra.group_by("form").len().sort("len", descending=True)
+
+print(missing.height)
+print(by_form.head(5))
+print(
+    notes.filter(pl.col("cik") == 320193)
+    .sort("filed")
+    .with_columns(
+        in_statements=pl.col("adsh").is_in(statements["adsh"].implode())
+    )
+)
+```
+
+:::
+
+```{python}
+#| include: false
+def keyed(table):
+    return sorted("|".join(map(str, row)) for row in table.iter_rows())
+
+note_keys = keyed(notes)
+statement_keys = keyed(statements)
+extra_keys = keyed(extra)
+missing_count = missing.height
+root = dp.dera_data_dir()
+s = root / "dera" / "sub_2024q1.parquet"
+n = root / "dera_notes" / "sub_notes_2024q1.parquet"
+versions = [
+    dp.dera_file_metadata(path)["last_modified_utc"] for path in (s, n)
+]
+```
+
+```{r}
+#| include: false
+py <- reticulate::py
+keyed <- function(x) sort(do.call(paste, c(as.list(x), sep = "|")), method = "radix")
+s <- file.path(dera_data_dir(), "dera", "sub_2024q1.parquet")
+n <- file.path(dera_data_dir(), "dera_notes", "sub_notes_2024q1.parquet")
+meta_s <- dera_file_metadata(s)
+meta_n <- dera_file_metadata(n)
+stopifnot(
+  identical(keyed(notes), unlist(py$note_keys, use.names = FALSE)),
+  identical(keyed(statements), unlist(py$statement_keys, use.names = FALSE)),
+  identical(keyed(extra), unlist(py$extra_keys, use.names = FALSE)),
+  nrow(missing) == py$missing_count,
+  identical(c(meta_s$last_modified_utc, meta_n$last_modified_utc),
+            unlist(py$versions, use.names = FALSE))
+)
+```
+
+::: {.source-note}
+**Source revisions.** The Parquet metadata records the SEC modification dates for `` `r meta_s$dera_source_file` `` (`r substr(meta_s$last_modified_utc, 1, 10)` UTC) and `` `r meta_n$dera_source_file` `` (`r substr(meta_n$last_modified_utc, 1, 10)` UTC). The page build checks that R and Python agree on each filing's accession number, form, CIK and filing date, and on which filings appear only in the notes.
+:::

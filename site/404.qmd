@@ -1,0 +1,7 @@
+---
+title: Page not found
+toc: false
+search: false
+---
+
+Try [the home page](index.qmd), the [R reference](reference/index.qmd) or the [Python reference](python/index.qmd). You can also search for a function by name.

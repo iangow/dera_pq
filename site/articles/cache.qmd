@@ -1,0 +1,165 @@
+---
+title: Sharing a ZIP cache
+subtitle: Reuse downloads, resume interrupted transfers and keep earlier revisions.
+---
+
+The ZIP cache holds the original SEC files. `DATA_DIR` holds the converted Parquet tables. Both packages use the same default cache on a given machine and can also share a directory on an external drive.
+
+## Choose a location
+
+Set `RAW_DATA_DIR` once in your [project settings](../getting-started.qmd#sec-access). Both packages append `dera` for standard statements and `dera_notes` for notes. For example, these settings put the ZIPs on an external drive and keep the Parquet files in your home directory.
+
+```text
+DATA_DIR=~/pq_data
+RAW_DATA_DIR=/Volumes/External/raw_data
+```
+
+When `RAW_DATA_DIR` is unset, the packages use `tools::R_user_dir("dera.pq", "cache")` as the root. Pass an explicit `cache` path to override either default for a single call. That path is the exact directory containing the ZIP.
+
+### Download in Python
+
+After [setting up access](../getting-started.qmd#sec-access), download one file.
+
+```python
+import dera_pq as dp
+
+zip_path = dp.download_dera_file("2024q1.zip", archive=True)
+```
+
+By default, Python checks the SEC revision even when it finds the ZIP locally. To reuse a cached file without that request, use `check_revision=False`.
+
+```python
+zip_path = dp.download_dera_file("2024q1.zip", check_revision=False)
+```
+
+This option also works with `update_dera_file()` and `update_dera()`. The ZIP must open and contain the expected members. The package uses the revision recorded in the adjacent `.zip.dcf` file when available. A local copy can be older than the SEC version.
+
+If a ZIP is missing or has an invalid directory, the usual download checks apply. To avoid all SEC requests when your ZIPs are cached, give `update_dera()` the exact filenames. Without `files`, it still requests the SEC listing.
+
+```python
+dp.update_dera(files=["2024q1.zip"], tables=["sub"], check_revision=False)
+```
+
+### Convert in R
+
+R checks the remote revision and reuses the ZIP if it is current.
+
+```r
+library(dera.pq)
+
+update_dera_file("2024q1.zip", archive = TRUE)
+```
+
+The reverse works as well. Python can reuse a ZIP that R downloaded. When both languages write to the same Parquet repository, finish one update before starting another for the same quarter.
+
+## Which ZIPs are already here?
+
+`cached_dera()` lists ZIPs in the local cache without contacting the SEC. It skips partial downloads and archived copies. It reads revision dates from the adjacent `.zip.dcf` records. A ZIP without a record still appears, with missing dates. The listing checks filenames only and does not verify the ZIP contents.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```r
+cached_dera()
+cached_dera("dera_notes")
+```
+
+### Python
+
+```python
+print(dp.cached_dera())
+print(dp.cached_dera("dera_notes"))
+```
+
+:::
+
+To inspect another folder, pass `cache` with the exact directory containing the ZIPs. For the SEC’s current listings use `available_dera()` or `available_dera_notes()`.
+
+## Resume an interrupted download
+
+Repeat the call with the same cache directory. Both packages keep a `.zip.part` file and a record of the remote revision. Either language can resume the transfer when the server confirms the revision. If the file changed or the server cannot verify the partial transfer, the download starts again.
+
+Temporary HTTP failures are retried up to ten times in total by default. A completed download must contain the expected files and pass the ZIP integrity checks before it can replace the cached copy.
+
+## Keep earlier revisions
+
+By default a validated replacement overwrites the old ZIP. With `archive = TRUE` in R or `archive=True` in Python, the package first saves the previous ZIP and its `.dcf` record, if present. A cache hit or failed download creates no ZIP archive.
+
+```text
+dera/
+  2024q1.zip
+  2024q1.zip.dcf
+  archive/
+    <UTC timestamp>-<unique id>/
+      2024q1.zip
+      2024q1.zip.dcf
+```
+
+Both copies keep the SEC filename. R’s `archive_orphans` option concerns Parquet files for notes periods the SEC no longer lists. It operates independently of ZIP archiving.
+
+## Keep earlier Parquet files in Python {#parquet-archives}
+
+After a reader fix you might want to rebuild a table from the same SEC ZIP.
+Use `force=True` to rebuild even when the revision matches and `archive=True`
+to preserve the previous file.
+
+```python
+dp.update_dera(
+    files="2014q1_notes.zip",
+    tables="num_notes",
+    source="sec",
+    force=True,
+    archive=True,
+)
+```
+
+The same option works with `update_dera_file()` and `convert_dera_file()`.
+Python finishes writing the selected tables for a ZIP before archiving
+the files it will replace. Skipped tables have no new archive.
+
+```text
+DATA_DIR/dera_notes/
+  num_notes_2014q1.parquet
+  archive/
+    num_notes_2014q1_20201222T201852Z.parquet
+```
+
+The suffix comes from the SEC ZIP’s `Last-Modified` timestamp recorded in
+the **old** Parquet file. Here the ZIP was last modified on 22 December
+2020 at 20:18:52 UTC. If the source date is unavailable, the suffix is
+`unknown_modified`.
+
+If the name already exists, Python checks the file contents byte for byte.
+It reuses an identical copy, including one in a prior subdirectory.
+Distinct copies get separate subdirectories. Both packages omit the local
+conversion time from new Parquet files and exclude the archive directory
+when reading local tables.
+
+## Check the revision
+
+Both writers record the SEC ZIP filename and URL, the table and its source file inside the ZIP, and the ZIP’s HTTP `Last-Modified` value. `last_modified_utc` expresses the same date in UTC. A ZIP converted offline without a known revision leaves the date empty. The local file’s modification time cannot tell you which SEC revision it contains.
+
+Use [`local_dera_periods()`](../getting-started.qmd#what-is-available-locally) to check all tables for a period. To check a single table, read its embedded metadata even if the ZIP is on another drive.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```r
+path <- file.path(dera_data_dir(), "dera", "sub_2024q1.parquet")
+dera_file_metadata(path)$last_modified_utc
+```
+
+### Python
+
+```python
+path = dp.dera_data_dir() / "dera" / "sub_2024q1.parquet"
+print(dp.dera_file_metadata(path)["last_modified_utc"])
+```
+
+:::
+
+## Disable caching
+
+Set `cache = FALSE` or `cache=False` to keep downloads temporary. Update functions clean up their temporary files on exit. For Python’s download-only function, the caller keeps the temporary ZIP and is responsible for removing it and its directory.

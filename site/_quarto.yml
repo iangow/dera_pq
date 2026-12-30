@@ -1,0 +1,107 @@
+project:
+  type: website
+  render:
+    - "*.qmd"
+    - "articles/*.qmd"
+    - "news/*.qmd"
+    - "reference/*.qmd"
+    - "python/*.qmd"
+  resources:
+    - /objects.json
+    - /llms.txt
+
+website:
+  title: SEC DERA
+  site-url: https://iangow.github.io/dera_pq/
+  favicon: mark.svg
+  navbar:
+    logo: mark.svg
+    left:
+      - text: Get started
+        href: getting-started.qmd
+      - text: Guides
+        menu:
+          - text: Working with the notes
+            href: articles/getting-dera-notes.qmd
+          - text: Which filings do the notes add?
+            href: articles/filing-coverage.qmd
+          - text: Sharing a ZIP cache
+            href: articles/cache.qmd
+      - text: R reference
+        href: reference/index.qmd
+      - text: Python reference
+        href: python/index.qmd
+      - text: CLI
+        href: cli.qmd
+      - text: Benchmarks
+        href: benchmarks.qmd
+    right:
+      - icon: github
+        href: https://github.com/iangow/dera_pq
+        aria-label: GitHub repository
+  page-footer:
+    left:
+      - text: Ian D. Gow
+        href: authors.qmd
+      - text: MIT license
+        href: LICENSE-text.qmd
+    right:
+      - text: Guides
+        href: articles/index.qmd
+      - text: News
+        href: news/index.qmd
+      - text: Report an issue
+        href: https://github.com/iangow/dera_pq/issues
+
+format:
+  html:
+    theme:
+      light: [cosmo, light.scss, theme.scss]
+      dark: [cosmo, theme.scss, dark.scss]
+    toc: true
+    code-copy: true
+    highlight-style:
+      light: github
+      dark: monokai
+    grid:
+      body-width: 815px
+      margin-width: 240px
+
+execute:
+  message: false
+  error: false
+
+quartodoc:
+  style: pkgdown
+  dir: python
+  package: dera_pq
+  dynamic: true
+  title: Python reference
+  sections:
+    - title: Local ZIPs and Parquet tables
+      contents:
+        - cached_dera
+        - local_dera_periods
+        - load_dera
+        - scan_dera_zip
+        - read_dera_zip
+    - title: ZIPs on the SEC website
+      contents:
+        - scan_dera_sec
+        - available_dera
+        - available_dera_notes
+        - available_dera_files
+    - title: Download and convert
+      contents:
+        - download_dera_file
+        - convert_dera_file
+    - title: Update Parquet files
+      contents:
+        - update_dera_file
+        - update_dera
+    - title: Configuration and metadata
+      contents:
+        - dera_data_dir
+        - dera_cache_dir
+        - dera_user_agent
+        - dera_file_metadata

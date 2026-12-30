@@ -1,0 +1,18 @@
+---
+title: Guides
+toc: false
+---
+
+New to the packages? [Get started](../getting-started.qmd) with a single quarter of financial statements.
+
+## [Working with the notes](getting-dera-notes.qmd)
+
+Choose an archive, build the eight notes tables and look up an individual filing.
+
+## [Which filings do the notes add?](filing-coverage.qmd)
+
+Compare the coverage of the two data sets using every submission in the first quarter of 2024.
+
+## [Sharing a ZIP cache](cache.qmd)
+
+Choose a common folder, resume a download in another language and preserve earlier revisions.

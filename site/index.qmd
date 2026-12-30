@@ -1,0 +1,115 @@
+---
+pagetitle: "SEC financial statements in Parquet"
+page-layout: full
+toc: false
+body-classes: home
+engine: knitr
+---
+
+```{r}
+#| include: false
+tables <- c("sub", "num", "tag", "pre")
+paths <- file.path(Sys.getenv("DATA_DIR"), "dera", paste0(tables, "_2024q1.parquet"))
+rows <- vapply(paths, function(path) {
+  arrow::ParquetFileReader$create(path)$num_rows
+}, numeric(1))
+files <- vapply(paths, function(path) {
+  dera.pq::dera_file_metadata(path)$dera_source_file
+}, character(1))
+stopifnot(all(files == "2024q1.zip"))
+names(rows) <- tables
+n <- function(x) format(unname(rows[x]), big.mark = ",", scientific = FALSE)
+```
+
+::::: {.home-intro}
+
+::: {.intro-text}
+
+[Financial reporting · R and Python]{.eyebrow}
+
+# SEC financial statements in Parquet
+
+Build a local collection of financial statements from the SEC’s bulk XBRL files. Use `dera.pq` in R or `dera_pq` in Python to download a quarter, convert all four tables and keep them up to date.
+
+[Get started →](getting-started.qmd){.btn .btn-primary}
+
+:::
+
+::: {.example-table}
+
+[One quarterly archive]{.eyebrow}
+
+[2024q1.zip]{.file-label}
+
+| Table | Contents | Rows |
+|:------|:---------|-----:|
+| `sub` | Filing records | `r n("sub")` |
+| `num` | Numeric facts | `r n("num")` |
+| `tag` | Tag definitions | `r n("tag")` |
+| `pre` | Presentation | `r n("pre")` |
+
+:::
+
+:::::
+
+::::: {.home-guides}
+
+::: {.home-sample}
+
+## Start with one quarter
+
+After [setting up your project](getting-started.qmd#sec-access), run either example. Both write the same four tables under `DATA_DIR/dera/`. The last line opens the filing records for that quarter.
+
+:::: {.panel-tabset group="language"}
+
+### R
+
+```r
+library(dera.pq)
+
+update_dera_file("2024q1.zip")
+sub <- load_dera("sub", "2024q1")
+```
+
+### Python
+
+```python
+import dera_pq as dp
+
+dp.update_dera_file("2024q1.zip")
+sub = dp.load_dera("sub", "2024q1")
+```
+
+::::
+
+[R reference](reference/index.qmd) &ensp; [Python reference](python/index.qmd)
+
+:::
+
+::: {.guide-list}
+
+## Explore the data
+
+[Which filings do the notes add?](articles/filing-coverage.qmd)
+
+Compare the two data sets by accession number, starting with Apple’s filings.
+
+[Working with the notes](articles/getting-dera-notes.qmd)
+
+Build and read notes tables in either language.
+
+[Sharing a ZIP cache](articles/cache.qmd)
+
+Switch languages, resume a transfer or preserve earlier ZIPs.
+
+[Direct SEC reads in Python](getting-started.qmd#direct-sec)
+
+Query one table or keep it current from the command line.
+
+[Conversion benchmarks](benchmarks.qmd)
+
+Compare speed, memory use and results across six quarters.
+
+:::
+
+:::::

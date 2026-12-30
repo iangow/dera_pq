@@ -1,0 +1,12 @@
+/_site/
+/reference/
+/python/
+/articles/getting-dera-notes.qmd
+/news/
+/objects.json
+/benchmarks.qmd
+/authors.qmd
+/LICENSE-text.qmd
+/.quarto/
+**/*.quarto_ipynb
+/llms.txt
