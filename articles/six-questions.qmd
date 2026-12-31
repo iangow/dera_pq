@@ -100,20 +100,17 @@ The [second SEC notebook](https://github.com/sec-gov/python-for-dera-financial-d
 We already have the first quarter's filings in `filings_q1`.
 Reading just the `sub` table for each of the other three quarters adds about 1.7 MiB to our download.
 
-For the remaining examples we'll use `update_dera_file()` to build Parquet files.
-With `skip_existing=True`, it skips any table that already has a readable Parquet footer.
-We can set the options once and pass them to each call with `**options`.
+For the remaining examples, we'll use `update_dera_file()` to save the tables we need as Parquet files.
+We can set the two options once and pass them to each call with `**options`.
 
 ```{python}
-options = dict(
-    skip_existing=True,
-    source="sec",
-    check_revision=False,
-)
+options = dict(skip_existing=True, source="sec")
 ```
 
-For missing or unreadable tables, we use a cached ZIP if available, without checking for a newer revision (`check_revision=False`).
-Otherwise, `source="sec"` fetches just the parts of the ZIP we need.
+With `skip_existing=True`, we reuse existing Parquet files without checking for updates.
+If a file is missing or its footer is unreadable, `source="sec"` tells `dera_pq` to read the ZIP directory from the SEC.
+We use a cached ZIP if it matches the SEC's copy.
+Otherwise, we download just the tables we need.
 
 `load_dera()` opens each Parquet file as a Polars LazyFrame.
 We select the same columns as in `filings_q1`, collect the results and stack the four data frames with `pl.concat()`.
