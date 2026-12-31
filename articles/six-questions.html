@@ -414,7 +414,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="local-data" class="level2">
 <h2 class="anchored" data-anchor-id="local-data">Running the examples</h2>
 <p>Download the <a href="six-questions.ipynb?download=1" download="">Jupyter notebook (.ipynb)</a> or the <a href="six-questions.qmd?download=1" download="">Quarto document (.qmd)</a> for Positron.</p>
-<p>Use Python 3.12 or later and run the cells in order. To install or update the package, run <code>%pip install -U "dera-pq&gt;=0.1.1"</code> in a notebook cell or <code>python -m pip install -U "dera-pq&gt;=0.1.1"</code> in a terminal.</p>
+<p>Use Python 3.12 or later. To install or update the package, run <code>%pip install -U "dera-pq&gt;=0.1.1"</code> in a notebook cell or <code>python -m pip install -U "dera-pq&gt;=0.1.1"</code> in a terminal.</p>
+<p>Run questions 1–3 in order. After setup, you can go straight to question 4, 5 or 6.</p>
 <p>The examples fetch the data as you go. The first reads directly from the SEC. The others save the tables they need as Parquet files and reuse them on subsequent runs. Allow a couple of gigabytes of free space for all six examples.</p>
 <div id="baecee4a" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dera_pq <span class="im">as</span> dp</span>
@@ -433,9 +434,9 @@ Already have DERA ZIP files?
   dera_notes/2024q1_notes.zip</code></pre>
 <ul>
 <li>In question 1, add <code>cache=True</code> to <code>dp.scan_dera_sec()</code>.</li>
-<li>If you downloaded the ZIP yourself, add <code>source="sec"</code> to <code>dp.update_dera_file()</code> in question 4. As in questions 2, 3, 5 and 6, this reuses the ZIP if its size and directory match the SEC’s copy.</li>
+<li>If you downloaded <code>2024q1_notes.zip</code> yourself, add <code>source="sec"</code> to each call to <code>dp.update_dera_file()</code> in questions 4–6. As in questions 2 and 3, this reuses the ZIP if its size and directory match the SEC’s copy.</li>
 </ul>
-<p><strong>Why change question 4?</strong> By default, <code>dera_pq</code> checks the SEC’s revision date against a record it saves alongside the ZIP, such as <code>2024q1_notes.zip.dcf</code>. Without that record, it can download an identical ZIP again. With <code>archive=True</code>, it keeps the original in a dated subfolder of <code>archive/</code>.</p>
+<p><strong>Why use <code>source="sec"</code> here?</strong> By default, <code>dera_pq</code> checks the SEC’s revision date against a record it saves alongside the ZIP, such as <code>2024q1_notes.zip.dcf</code>. Without that record, it can download an identical ZIP again. In questions 4–6, <code>archive=True</code> saves a copy of the old ZIP in a dated subfolder of <code>archive/</code> before replacing it.</p>
 <p><strong>All your ZIPs in one folder?</strong> Use <code>cache="~/Downloads"</code>, for example, in place of <code>cache=True</code> in question 1 and pass it to <code>dp.update_dera_file()</code> in questions 2–6. In question 5, pass the full path to <code>dp.scan_dera_zip()</code>.</p>
 </details>
 <div id="configure" class="cell" data-execution_count="3">
@@ -671,8 +672,8 @@ Already have DERA ZIP files?
 <h2 class="anchored" data-anchor-id="delta">4. Where did Delta earn its revenue?</h2>
 <p>In the <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/4_Find_Dimensional_Facts.ipynb">fourth SEC notebook</a> we see how a company can report the same measure along several <em>dimensions</em>. For example, Delta breaks down revenue by product and by destination. Adding all the rows would count the same revenue several times.</p>
 <p>For questions 4–6 we use the Financial Statement and Notes Data Set for the first quarter of 2024. We’ll start with the filings, numeric facts and dimensions.</p>
-<p>Here we use the default, <code>source="zip"</code>, so we can reuse the ZIP in questions 5 and 6. On the first run, <code>dp.update_dera_file()</code> downloads <code>2024q1_notes.zip</code> (<strong>591 MiB</strong>) from the SEC unless <code>dera_pq</code> already has a current copy in its cache.</p>
-<p>On my Mac, downloading and checking the ZIP took <strong>10.50 s</strong>. The whole call took <strong>13.16 s</strong>, including the time to write the three Parquet files.</p>
+<p>We use the default, <code>source="zip"</code>, in all three questions. If you start with no local files, <code>dp.update_dera_file()</code> downloads <code>2024q1_notes.zip</code> (<strong>591 MiB</strong>) from the SEC once. The other questions reuse that ZIP.</p>
+<p>On my Mac, downloading and checking the ZIP took <strong>8.73 s</strong>. The whole call took <strong>10.96 s</strong>, including the time to write the three Parquet files.</p>
 <div id="notes-files" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>,</span>
@@ -682,30 +683,24 @@ Already have DERA ZIP files?
 <span id="cb13-6"><a href="#cb13-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>With <code>skip_existing=True</code>, the call returns immediately if all three Parquet files are readable. If the ZIP needs replacing, <code>archive=True</code> saves a copy of the old ZIP first.</p>
-<p>We’ll need to find the 10-Ks filed by Delta, Marriott and Amazon. We can use the same function for all three.</p>
+<p>We use Delta’s CIK (27904) to find its 10-K and match it to the numeric facts by accession number (<code>adsh</code>).</p>
 <div id="c618b1c7" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>sub_notes <span class="op">=</span> dp.load_dera(<span class="st">"sub_notes"</span>, <span class="st">"2024q1"</span>)</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>num_notes <span class="op">=</span> dp.load_dera(<span class="st">"num_notes"</span>, <span class="st">"2024q1"</span>)</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_10k(sub, cik):</span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (</span>
-<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>        sub</span>
-<span id="cb14-8"><a href="#cb14-8" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">filter</span>(pl.col(<span class="st">"cik"</span>) <span class="op">==</span> cik, pl.col(<span class="st">"form"</span>) <span class="op">==</span> <span class="st">"10-K"</span>)</span>
-<span id="cb14-9"><a href="#cb14-9" aria-hidden="true" tabindex="-1"></a>        .select(<span class="st">"adsh"</span>)</span>
-<span id="cb14-10"><a href="#cb14-10" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>delta_10k <span class="op">=</span> sub_notes.<span class="bu">filter</span>(cik<span class="op">=</span><span class="dv">27904</span>, form<span class="op">=</span><span class="st">"10-K"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We link Delta’s revenue figures to the descriptions in <code>dim_notes</code>. The <a href="https://www.sec.gov/files/fsnds_2.pdf#page=13">SEC’s data dictionary</a> explains how <code>iprx</code> distinguishes facts that would otherwise have the same key. We take the first value (<code>iprx == 0</code> in these files).</p>
 <div id="a5c5ab7a" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>dim_notes <span class="op">=</span> dp.load_dera(<span class="st">"dim_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>year_end <span class="op">=</span> pl.date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>revenue <span class="op">=</span> <span class="st">"RevenueFromContractWithCustomerExcludingAssessedTax"</span></span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>delta <span class="op">=</span> (</span>
 <span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(sub_notes, <span class="dv">27904</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    .join(delta_10k, on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
 <span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
 <span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"tag"</span>) <span class="op">==</span> revenue,</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> year_end,</span>
+<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> pl.date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>),</span>
 <span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"qtrs"</span>) <span class="op">==</span> <span class="dv">4</span>,</span>
 <span id="cb15-11"><a href="#cb15-11" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"uom"</span>) <span class="op">==</span> <span class="st">"USD"</span>,</span>
 <span id="cb15-12"><a href="#cb15-12" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"iprx"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
@@ -784,70 +779,66 @@ Reported total    58,048</code></pre>
 </div>
 <section id="full-notes-zip" class="level3">
 <h3 class="anchored" data-anchor-id="full-notes-zip">Do we need the full ZIP?</h3>
-<p>If you only want the three tables for this question, add <code>source="sec"</code> to the call above. Starting with no local files, that took <strong>6.03 s</strong> and transferred <strong>161 MiB</strong>.</p>
-<p>Questions 5 and 6 already use <code>source="sec"</code>, so you can leave the code there unchanged. When a Parquet file is missing, <code>dera_pq</code> uses the cached ZIP if it matches the SEC’s copy. In my test, each check transferred just 4 KiB. If the ZIP is missing or out of date, <code>dera_pq</code> downloads only the table it needs.</p>
-<p>For questions 4–6, I timed just the three <code>dp.update_dera_file()</code> calls that download the data and write the five Parquet files. Each row shows one run starting with no local files. The first row uses the code as written.</p>
+<p>To download just the tables you need, add <code>source="sec"</code> to <code>dp.update_dera_file()</code> in questions 4–6. For question 4 alone, that cut the download to <strong>161 MiB</strong> and the time to <strong>3.72 s</strong>.</p>
+<p>I timed the three <code>dp.update_dera_file()</code> calls in order, starting with no local files. Each row shows one run, including downloads and the time to write all five Parquet files.</p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
-<th style="text-align: left;"><code>source</code> in Q4</th>
-<th style="text-align: left;"><code>source</code> in Q5–6</th>
+<th style="text-align: left;"><code>source</code></th>
 <th style="text-align: right;">Download</th>
 <th style="text-align: right;">Total time</th>
 </tr>
 </thead>
 <tbody>
 <tr class="odd">
-<td style="text-align: left;"><code>"zip"</code></td>
-<td style="text-align: left;"><code>"sec"</code></td>
+<td style="text-align: left;"><code>"zip"</code> (default)</td>
 <td style="text-align: right;">591 MiB</td>
-<td style="text-align: right;"><strong>15.82 s</strong></td>
+<td style="text-align: right;"><strong>12.84 s</strong></td>
 </tr>
 <tr class="even">
 <td style="text-align: left;"><code>"sec"</code></td>
-<td style="text-align: left;"><code>"sec"</code></td>
 <td style="text-align: right;">472 MiB</td>
-<td style="text-align: right;">14.62 s</td>
-</tr>
-<tr class="odd">
-<td style="text-align: left;"><code>"zip"</code></td>
-<td style="text-align: left;"><code>"zip"</code></td>
-<td style="text-align: right;">591 MiB</td>
-<td style="text-align: right;">14.68 s</td>
+<td style="text-align: right;">8.24 s</td>
 </tr>
 </tbody>
 </table>
+<p>Downloading individual tables was faster on this run. Keeping the ZIP lets us <a href="#reading-directly-from-a-local-zip">read directly from it in question 5</a>.</p>
 </section>
 </section>
 <section id="marriott" class="level2">
 <h2 class="anchored" data-anchor-id="marriott">5. Where does Marriott discuss revenue?</h2>
 <p>A single text fact can contain an entire note. The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb">fifth SEC notebook</a> uses pandas to merge two extracted files, <code>sub.tsv</code> and <code>txt.tsv</code>, on <code>adsh</code>. It then selects Marriott’s summary of significant accounting policies.</p>
-<p>We already have the filings (<code>sub_notes</code>) from question 4. Here <code>dp.update_dera_file()</code> creates <code>txt_notes_2024q1.parquet</code> if we don’t already have a readable copy.</p>
+<p>We need the filings (<code>sub_notes</code>) and the text of the notes (<code>txt_notes</code>).<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> <code>dp.update_dera_file()</code> creates a Parquet file for each missing table.</p>
 <div id="update-text-parquet" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
-<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>, tables<span class="op">=</span><span class="st">"txt_notes"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>
-<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>,</span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>    tables<span class="op">=</span>[<span class="st">"sub_notes"</span>, <span class="st">"txt_notes"</span>],</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>    skip_existing<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb20-5"><a href="#cb20-5" aria-hidden="true" tabindex="-1"></a>    archive<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb20-6"><a href="#cb20-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Using the ZIP cached in question 4, <code>dp.update_dera_file()</code> took <strong>1.57 s</strong> to check for a newer version at the SEC and write the Parquet file for <code>txt_notes</code>.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> Without the cached ZIP, the same call downloaded 284 MiB and took 6.39 s.</p>
-<p><code>dp.load_dera()</code> opens that Parquet file as a Polars LazyFrame. Polars scans the file when we call <code>.collect()</code>.</p>
+<p>With the ZIP and filings from question 4 already on disk, <code>dp.update_dera_file()</code> took <strong>1.42 s</strong> to check for updates and write <code>txt_notes_2024q1.parquet</code>.<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a> When I used <code>source="sec"</code> throughout, it downloaded 284 MiB for <code>txt_notes</code> and took 3.56 s.</p>
+<p><code>dp.load_dera()</code> opens each Parquet file as a Polars LazyFrame. Polars scans the files when we call <code>.collect()</code>.</p>
 <div id="scan-text-parquet" class="cell" data-execution_count="17">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>txt_notes <span class="op">=</span> dp.load_dera(<span class="st">"txt_notes"</span>, <span class="st">"2024q1"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>sub_notes <span class="op">=</span> dp.load_dera(<span class="st">"sub_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a>txt_notes <span class="op">=</span> dp.load_dera(<span class="st">"txt_notes"</span>, <span class="st">"2024q1"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Putting the query in a function lets us run it on both the Parquet files and the original ZIP. We expect one matching fact and use <code>.item()</code> to get its text.</p>
 <div id="45644338" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> marriott_policy(sub, txt):</span>
-<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (</span>
-<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>        txt</span>
-<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        .join(get_10k(sub, <span class="dv">1048286</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">filter</span>(pl.col(<span class="st">"tag"</span>) <span class="op">==</span> <span class="st">"SignificantAccountingPoliciesTextBlock"</span>)</span>
-<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        .select(<span class="st">"value"</span>)</span>
-<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        .collect()</span>
-<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        .item()</span>
-<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>    filing <span class="op">=</span> sub.<span class="bu">filter</span>(cik<span class="op">=</span><span class="dv">1048286</span>, form<span class="op">=</span><span class="st">"10-K"</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (</span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>        txt</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>        .join(filing, on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">filter</span>(pl.col(<span class="st">"tag"</span>) <span class="op">==</span> <span class="st">"SignificantAccountingPoliciesTextBlock"</span>)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>        .select(<span class="st">"value"</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>        .collect()</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>        .item()</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    )</span>
 <span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a>policy <span class="op">=</span> marriott_policy(sub_notes, txt_notes)</span>
-<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(policy)<span class="sc">:,}</span><span class="ss"> characters, </span><span class="sc">{</span>policy<span class="sc">.</span>lower()<span class="sc">.</span>count(<span class="st">'revenue'</span>)<span class="sc">}</span><span class="ss"> matches"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a>policy <span class="op">=</span> marriott_policy(sub_notes, txt_notes)</span>
+<span id="cb22-14"><a href="#cb22-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(policy)<span class="sc">:,}</span><span class="ss"> characters, </span><span class="sc">{</span>policy<span class="sc">.</span>lower()<span class="sc">.</span>count(<span class="st">'revenue'</span>)<span class="sc">}</span><span class="ss"> matches"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>40,762 characters, 40 matches</code></pre>
 </div>
@@ -864,7 +855,7 @@ Reported total    58,048</code></pre>
 <p>Retrieving the same text from the Parquet file took <strong>21 ms</strong> with Polars. For comparison, I used pandas to search the extracted files, reading <code>txt.tsv</code> in chunks of 100,000 rows. That query took <strong>5.55 s</strong>.</p>
 <section id="reading-directly-from-a-local-zip" class="level3">
 <h3 class="anchored" data-anchor-id="reading-directly-from-a-local-zip">Reading directly from a local ZIP</h3>
-<p>We can run the same query directly on the ZIP we downloaded in <a href="#delta">question 4</a>. If you don’t have a local copy, run <code>dp.download_dera_file("2024q1_notes.zip")</code> first. <code>dp.scan_dera_zip()</code> looks in the working directory and then in the ZIP cache. With <code>streaming=True</code>, it reads both tables in batches without writing the extracted files to disk.</p>
+<p>We can run the same query directly on the cached ZIP. If you don’t have a local copy, run <code>dp.download_dera_file("2024q1_notes.zip")</code> first. <code>dp.scan_dera_zip()</code> looks in the working directory and then in the ZIP cache. With <code>streaming=True</code>, it reads both tables in batches without writing the extracted files to disk.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> dp.scan_dera_zip(</span>
 <span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>, tables<span class="op">=</span>[<span class="st">"sub_notes"</span>, <span class="st">"txt_notes"</span>], streaming<span class="op">=</span><span class="va">True</span></span>
 <span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>) <span class="im">as</span> data:</span>
@@ -875,14 +866,14 @@ Reported total    58,048</code></pre>
 </section>
 <section id="how-much-memory-did-the-query-use" class="level3">
 <h3 class="anchored" data-anchor-id="how-much-memory-did-the-query-use">How much time, memory and disk space did we need?</h3>
-<p>For both pandas timings, I adapted the code in the SEC notebook. The notebook reads both files in full and merges them before filtering. I first identified Marriott’s 10-K in <code>sub.tsv</code> and then searched <code>txt.tsv</code> for the note.<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a></p>
+<p>For both pandas timings, I adapted the code in the SEC notebook. The notebook reads both files in full and merges them before filtering. I first identified Marriott’s 10-K in <code>sub.tsv</code> and then searched <code>txt.tsv</code> for the note.<a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a></p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th style="text-align: left;">Method</th>
 <th style="text-align: right;">Time</th>
 <th style="text-align: right;">Peak RAM</th>
-<th style="text-align: right;">Disk space<a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a></th>
+<th style="text-align: right;">Disk space<a href="#fn4" class="footnote-ref" id="fnref4" role="doc-noteref"><sup>4</sup></a></th>
 </tr>
 </thead>
 <tbody>
@@ -927,40 +918,47 @@ Reported total    58,048</code></pre>
 <p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb">sixth SEC notebook</a> looks at tags that Amazon added to the standard taxonomy.</p>
 <div id="eb9929ac" class="cell" data-execution_count="20">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
-<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>, tables<span class="op">=</span><span class="st">"tag_notes"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>
-<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>,</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    tables<span class="op">=</span>[<span class="st">"sub_notes"</span>, <span class="st">"num_notes"</span>, <span class="st">"tag_notes"</span>],</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    skip_existing<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>    archive<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>With the ZIP still in the cache, <code>dp.update_dera_file()</code> took <strong>0.45 s</strong> to check for updates and write the Parquet file for <code>tag_notes</code>. Without the cached ZIP, the same call downloaded 26 MiB and took 2.21 s.</p>
+<p>With the ZIP and Parquet files from question 4 on disk, <code>dp.update_dera_file()</code> took <strong>0.43 s</strong> to check for updates and write the Parquet file for <code>tag_notes</code>. When I used <code>source="sec"</code> throughout, it downloaded 26 MiB for <code>tag_notes</code> and took 0.96 s.</p>
 <p>We start with the tags for monetary amounts, excluding headings.</p>
 <div id="scan-tag-parquet" class="cell" data-execution_count="21">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>tag_notes <span class="op">=</span> dp.load_dera(<span class="st">"tag_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>custom <span class="op">=</span> (</span>
-<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    tag_notes</span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"custom"</span>),</span>
-<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">~</span>pl.col(<span class="st">"abstract"</span>),</span>
-<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"datatype"</span>) <span class="op">==</span> <span class="st">"monetary"</span>,</span>
-<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"version"</span>, <span class="st">"tag"</span>)</span>
-<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>sub_notes <span class="op">=</span> dp.load_dera(<span class="st">"sub_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>num_notes <span class="op">=</span> dp.load_dera(<span class="st">"num_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>tag_notes <span class="op">=</span> dp.load_dera(<span class="st">"tag_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>custom <span class="op">=</span> (</span>
+<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>    tag_notes</span>
+<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"custom"</span>),</span>
+<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>        <span class="op">~</span>pl.col(<span class="st">"abstract"</span>),</span>
+<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"datatype"</span>) <span class="op">==</span> <span class="st">"monetary"</span>,</span>
+<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"version"</span>, <span class="st">"tag"</span>)</span>
+<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>For a custom tag, <code>version</code> is the accession number of the filing in which the company defined the tag. We join on both <code>version</code> and <code>tag</code> and keep facts without dimensions. How many distinct tags do we find?</p>
 <div id="be1e0a87" class="cell" data-execution_count="22">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>amazon <span class="op">=</span> (</span>
-<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
-<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(sub_notes, <span class="dv">1018724</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"version"</span>) <span class="op">==</span> pl.col(<span class="st">"adsh"</span>),</span>
-<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> year_end,</span>
-<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
-<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    .join(custom, on<span class="op">=</span>[<span class="st">"version"</span>, <span class="st">"tag"</span>], how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"tag"</span>, <span class="st">"qtrs"</span>, <span class="st">"uom"</span>, <span class="st">"iprx"</span>, <span class="st">"value"</span>)</span>
-<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
-<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>amazon[<span class="st">"tag"</span>].n_unique()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>amazon_10k <span class="op">=</span> sub_notes.<span class="bu">filter</span>(cik<span class="op">=</span><span class="dv">1018724</span>, form<span class="op">=</span><span class="st">"10-K"</span>)</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>amazon <span class="op">=</span> (</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>    .join(amazon_10k, on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"version"</span>) <span class="op">==</span> pl.col(<span class="st">"adsh"</span>),</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> pl.date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>),</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>    .join(custom, on<span class="op">=</span>[<span class="st">"version"</span>, <span class="st">"tag"</span>], how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"tag"</span>, <span class="st">"qtrs"</span>, <span class="st">"uom"</span>, <span class="st">"iprx"</span>, <span class="st">"value"</span>)</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>amazon[<span class="st">"tag"</span>].n_unique()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display" data-execution_count="22">
 <pre><code>47</code></pre>
 </div>
@@ -1020,9 +1018,10 @@ Reported total    58,048</code></pre>
 <div id="quarto-appendix" class="default"><section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes"><h2 class="anchored quarto-appendix-heading">Footnotes</h2>
 
 <ol>
-<li id="fn1"><p>For the individual timings in questions 5 and 6, I report the median of three separate runs with the ZIP cached and the requested Parquet file missing. Each check transferred 4 KiB. The times without a cached ZIP are from a single run.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
-<li id="fn2"><p>Times and peak memory use are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
-<li id="fn3"><p>I counted only the files we kept in addition to the 591 MiB ZIP. By default (<code>streaming=False</code>), <code>dp.scan_dera_zip()</code> extracts <code>sub.tsv</code> and <code>txt.tsv</code> (1.21 GiB in total) and deletes them when we leave the <code>with</code> block.<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn1"><p>Questions 5 and 6 each load the tables they need so you can skip question 4. With <code>skip_existing=True</code>, <code>dera_pq</code> reuses existing Parquet files. If you start with no data, it downloads the 591 MiB ZIP once.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>For questions 5 and 6, I timed each call four more times with the ZIP and the three Parquet files from question 4 on disk. I report the medians. The <code>source="sec"</code> times come from the <a href="#full-notes-zip">comparison in question 4</a>.<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>Times and peak memory use are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn4"><p>I counted only the files we kept in addition to the 591 MiB ZIP. By default (<code>streaming=False</code>), <code>dp.scan_dera_zip()</code> extracts <code>sub.tsv</code> and <code>txt.tsv</code> (1.21 GiB in total) and deletes them when we leave the <code>with</code> block.<a href="#fnref4" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 </ol>
 </section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

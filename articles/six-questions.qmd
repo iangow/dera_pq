@@ -25,8 +25,11 @@ That cuts the download to 551 KiB.
 ## Running the examples {#local-data}
 
 
-Use Python 3.12 or later and run the cells in order.
+Use Python 3.12 or later.
 To install or update the package, run `%pip install -U "dera-pq>=0.1.1"` in a notebook cell or `python -m pip install -U "dera-pq>=0.1.1"` in a terminal.
+
+Run questions 1–3 in order.
+After setup, you can go straight to question 4, 5 or 6.
 
 The examples fetch the data as you go.
 The first reads directly from the SEC.
@@ -69,11 +72,11 @@ For this layout, enter `~/raw` when prompted or run `dp.configure(raw_data_dir="
 ```
 
 - In question 1, add `cache=True` to `dp.scan_dera_sec()`.
-- If you downloaded the ZIP yourself, add `source="sec"` to `dp.update_dera_file()` in question 4. As in questions 2, 3, 5 and 6, this reuses the ZIP if its size and directory match the SEC's copy.
+- If you downloaded `2024q1_notes.zip` yourself, add `source="sec"` to each call to `dp.update_dera_file()` in questions 4–6. As in questions 2 and 3, this reuses the ZIP if its size and directory match the SEC's copy.
 
-**Why change question 4?** By default, `dera_pq` checks the SEC's revision date against a record it saves alongside the ZIP, such as `2024q1_notes.zip.dcf`.
+**Why use `source="sec"` here?** By default, `dera_pq` checks the SEC's revision date against a record it saves alongside the ZIP, such as `2024q1_notes.zip.dcf`.
 Without that record, it can download an identical ZIP again.
-With `archive=True`, it keeps the original in a dated subfolder of `archive/`.
+In questions 4–6, `archive=True` saves a copy of the old ZIP in a dated subfolder of `archive/` before replacing it.
 
 **All your ZIPs in one folder?** Use `cache="~/Downloads"`, for example, in place of `cache=True` in question 1 and pass it to `dp.update_dera_file()` in questions 2–6.
 In question 5, pass the full path to `dp.scan_dera_zip()`.
@@ -233,11 +236,12 @@ Adding all the rows would count the same revenue several times.
 For questions 4–6 we use the Financial Statement and Notes Data Set for the first quarter of 2024.
 We'll start with the filings, numeric facts and dimensions.
 
-Here we use the default, `source="zip"`, so we can reuse the ZIP in questions 5 and 6.
-On the first run, `dp.update_dera_file()` downloads `2024q1_notes.zip` (**591 MiB**) from the SEC unless `dera_pq` already has a current copy in its cache.
+We use the default, `source="zip"`, in all three questions.
+If you start with no local files, `dp.update_dera_file()` downloads `2024q1_notes.zip` (**591 MiB**) from the SEC once.
+The other questions reuse that ZIP.
 
-On my Mac, downloading and checking the ZIP took **10.50 s**.
-The whole call took **13.16 s**, including the time to write the three Parquet files.
+On my Mac, downloading and checking the ZIP took **8.73 s**.
+The whole call took **10.96 s**, including the time to write the three Parquet files.
 
 ```{python}
 dp.update_dera_file(
@@ -251,20 +255,13 @@ dp.update_dera_file(
 With `skip_existing=True`, the call returns immediately if all three Parquet files are readable.
 If the ZIP needs replacing, `archive=True` saves a copy of the old ZIP first.
 
-We'll need to find the 10-Ks filed by Delta, Marriott and Amazon.
-We can use the same function for all three.
+We use Delta's CIK (27904) to find its 10-K and match it to the numeric facts by accession number (`adsh`).
 
 ```{python}
 sub_notes = dp.load_dera("sub_notes", "2024q1")
 num_notes = dp.load_dera("num_notes", "2024q1")
 
-
-def get_10k(sub, cik):
-    return (
-        sub
-        .filter(pl.col("cik") == cik, pl.col("form") == "10-K")
-        .select("adsh")
-    )
+delta_10k = sub_notes.filter(cik=27904, form="10-K")
 ```
 
 We link Delta's revenue figures to the descriptions in `dim_notes`.
@@ -273,14 +270,14 @@ We take the first value (`iprx == 0` in these files).
 
 ```{python}
 dim_notes = dp.load_dera("dim_notes", "2024q1")
-year_end = pl.date(2023, 12, 31)
+revenue = "RevenueFromContractWithCustomerExcludingAssessedTax"
 
 delta = (
     num_notes
-    .join(get_10k(sub_notes, 27904), on="adsh", how="semi")
+    .join(delta_10k, on="adsh", how="semi")
     .filter(
         pl.col("tag") == revenue,
-        pl.col("ddate") == year_end,
+        pl.col("ddate") == pl.date(2023, 12, 31),
         pl.col("qtrs") == 4,
         pl.col("uom") == "USD",
         pl.col("iprx") == 0,
@@ -328,23 +325,19 @@ print(f"Reported total  {total / 1e6:>8,.0f}")
 
 ### Do we need the full ZIP? {#full-notes-zip}
 
-If you only want the three tables for this question, add `source="sec"` to the call above.
-Starting with no local files, that took **6.03 s** and transferred **161 MiB**.
+To download just the tables you need, add `source="sec"` to `dp.update_dera_file()` in questions 4–6.
+For question 4 alone, that cut the download to **161 MiB** and the time to **3.72 s**.
 
-Questions 5 and 6 already use `source="sec"`, so you can leave the code there unchanged.
-When a Parquet file is missing, `dera_pq` uses the cached ZIP if it matches the SEC's copy.
-In my test, each check transferred just 4 KiB.
-If the ZIP is missing or out of date, `dera_pq` downloads only the table it needs.
+I timed the three `dp.update_dera_file()` calls in order, starting with no local files.
+Each row shows one run, including downloads and the time to write all five Parquet files.
 
-For questions 4–6, I timed just the three `dp.update_dera_file()` calls that download the data and write the five Parquet files.
-Each row shows one run starting with no local files.
-The first row uses the code as written.
+| `source` | Download | Total time |
+|:---|---:|---:|
+| `"zip"` (default) | 591 MiB | **12.84 s** |
+| `"sec"` | 472 MiB | 8.24 s |
 
-| `source` in Q4 | `source` in Q5–6 | Download | Total time |
-|:---|:---|---:|---:|
-| `"zip"` | `"sec"` | 591 MiB | **15.82 s** |
-| `"sec"` | `"sec"` | 472 MiB | 14.62 s |
-| `"zip"` | `"zip"` | 591 MiB | 14.68 s |
+Downloading individual tables was faster on this run.
+Keeping the ZIP lets us [read directly from it in question 5](#reading-directly-from-a-local-zip).
 
 ## 5. Where does Marriott discuss revenue? {#marriott}
 
@@ -352,24 +345,30 @@ A single text fact can contain an entire note.
 The [fifth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb) uses pandas to merge two extracted files, `sub.tsv` and `txt.tsv`, on `adsh`.
 It then selects Marriott's summary of significant accounting policies.
 
-We already have the filings (`sub_notes`) from question 4.
-Here `dp.update_dera_file()` creates `txt_notes_2024q1.parquet` if we don't already have a readable copy.
+We need the filings (`sub_notes`) and the text of the notes (`txt_notes`).[^independent]
+`dp.update_dera_file()` creates a Parquet file for each missing table.
+
+[^independent]: Questions 5 and 6 each load the tables they need so you can skip question 4. With `skip_existing=True`, `dera_pq` reuses existing Parquet files. If you start with no data, it downloads the 591 MiB ZIP once.
 
 ```{python}
 dp.update_dera_file(
-    "2024q1_notes.zip", tables="txt_notes", skip_existing=True, source="sec"
+    "2024q1_notes.zip",
+    tables=["sub_notes", "txt_notes"],
+    skip_existing=True,
+    archive=True,
 );
 ```
 
-Using the ZIP cached in question 4, `dp.update_dera_file()` took **1.57 s** to check for a newer version at the SEC and write the Parquet file for `txt_notes`.[^cached-updates]
-Without the cached ZIP, the same call downloaded 284 MiB and took 6.39 s.
+With the ZIP and filings from question 4 already on disk, `dp.update_dera_file()` took **1.42 s** to check for updates and write `txt_notes_2024q1.parquet`.[^cached-updates]
+When I used `source="sec"` throughout, it downloaded 284 MiB for `txt_notes` and took 3.56 s.
 
-[^cached-updates]: For the individual timings in questions 5 and 6, I report the median of three separate runs with the ZIP cached and the requested Parquet file missing. Each check transferred 4 KiB. The times without a cached ZIP are from a single run.
+[^cached-updates]: For questions 5 and 6, I timed each call four more times with the ZIP and the three Parquet files from question 4 on disk. I report the medians. The `source="sec"` times come from the [comparison in question 4](#full-notes-zip).
 
-`dp.load_dera()` opens that Parquet file as a Polars LazyFrame.
-Polars scans the file when we call `.collect()`.
+`dp.load_dera()` opens each Parquet file as a Polars LazyFrame.
+Polars scans the files when we call `.collect()`.
 
 ```{python}
+sub_notes = dp.load_dera("sub_notes", "2024q1")
 txt_notes = dp.load_dera("txt_notes", "2024q1")
 ```
 
@@ -378,9 +377,10 @@ We expect one matching fact and use `.item()` to get its text.
 
 ```{python}
 def marriott_policy(sub, txt):
+    filing = sub.filter(cik=1048286, form="10-K")
     return (
         txt
-        .join(get_10k(sub, 1048286), on="adsh", how="semi")
+        .join(filing, on="adsh", how="semi")
         .filter(pl.col("tag") == "SignificantAccountingPoliciesTextBlock")
         .select("value")
         .collect()
@@ -406,7 +406,7 @@ That query took **5.55 s**.
 
 ### Reading directly from a local ZIP
 
-We can run the same query directly on the ZIP we downloaded in [question 4](#delta).
+We can run the same query directly on the cached ZIP.
 If you don't have a local copy, run `dp.download_dera_file("2024q1_notes.zip")` first.
 `dp.scan_dera_zip()` looks in the working directory and then in the ZIP cache.
 With `streaming=True`, it reads both tables in batches without writing the extracted files to disk.
@@ -456,16 +456,21 @@ The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-da
 
 ```{python}
 dp.update_dera_file(
-    "2024q1_notes.zip", tables="tag_notes", skip_existing=True, source="sec"
+    "2024q1_notes.zip",
+    tables=["sub_notes", "num_notes", "tag_notes"],
+    skip_existing=True,
+    archive=True,
 );
 ```
 
-With the ZIP still in the cache, `dp.update_dera_file()` took **0.45 s** to check for updates and write the Parquet file for `tag_notes`.
-Without the cached ZIP, the same call downloaded 26 MiB and took 2.21 s.
+With the ZIP and Parquet files from question 4 on disk, `dp.update_dera_file()` took **0.43 s** to check for updates and write the Parquet file for `tag_notes`.
+When I used `source="sec"` throughout, it downloaded 26 MiB for `tag_notes` and took 0.96 s.
 
 We start with the tags for monetary amounts, excluding headings.
 
 ```{python}
+sub_notes = dp.load_dera("sub_notes", "2024q1")
+num_notes = dp.load_dera("num_notes", "2024q1")
 tag_notes = dp.load_dera("tag_notes", "2024q1")
 
 custom = (
@@ -484,12 +489,14 @@ We join on both `version` and `tag` and keep facts without dimensions.
 How many distinct tags do we find?
 
 ```{python}
+amazon_10k = sub_notes.filter(cik=1018724, form="10-K")
+
 amazon = (
     num_notes
-    .join(get_10k(sub_notes, 1018724), on="adsh", how="semi")
+    .join(amazon_10k, on="adsh", how="semi")
     .filter(
         pl.col("version") == pl.col("adsh"),
-        pl.col("ddate") == year_end,
+        pl.col("ddate") == pl.date(2023, 12, 31),
         pl.col("dimn") == 0,
     )
     .join(custom, on=["version", "tag"], how="semi")
