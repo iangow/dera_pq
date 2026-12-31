@@ -341,8 +341,8 @@ print(policy[start:].split(" : ", 1)[0])
 
 Retrieving the same text from the Parquet file took **15 ms** with Polars.
 With pandas, retrieving it from the extracted files took **6.81 s**.
-For the pandas timing, I adapted the SEC notebook to read `txt.tsv` in chunks of 100,000 rows.
-The original notebook reads the whole file at once.
+For the pandas timing, I first identified Marriott's 10-K in `sub.tsv` and then searched `txt.tsv` in chunks of 100,000 rows.
+The SEC notebook reads both files in full and merges them before filtering.
 
 ### Reading directly from a local ZIP
 
@@ -364,9 +364,26 @@ policy_zip == policy
 
 Polars retrieved the same 40,762 characters from the local ZIP in **1.32 s**.[^q5-times]
 Even with the data still compressed, the query was about five times as fast as the pandas query on the extracted files.
-For repeated queries, converting the tables to Parquet once saves us from decompressing and parsing the same text each time.
 
-[^q5-times]: The timings are medians of three runs on one Mac. They exclude downloading the ZIP, extracting the files for pandas and creating the Parquet files.
+Creating `txt_notes_2024q1.parquet` from the local ZIP with `dp.convert_dera_file()` took **1.15 s** and used **0.85 GiB** of memory at its peak.
+We can then run new queries without having to decompress and parse `txt.tsv` again.
+
+### How much memory did the query use?
+
+In both pandas queries below, I selected Marriott's 10-K before reading `txt.tsv`.
+Reading the text in chunks reduced peak memory use by **56%**.
+
+| How we read the data | Peak memory |
+|:---|---:|
+| pandas, all of `txt.tsv` at once | 3.39 GiB |
+| pandas, 100,000 rows at a time | 1.49 GiB |
+| Polars, local ZIP with `streaming=False` | 1.46 GiB |
+| Polars, local ZIP with `streaming=True` | 0.33 GiB |
+| Polars, Parquet files | 0.23 GiB |
+
+Without `streaming=True`, the Polars query on the ZIP used about as much memory as pandas reading in chunks.
+
+[^q5-times]: These figures are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.
 
 ## 6. Which measures did Amazon define? {#amazon}
 

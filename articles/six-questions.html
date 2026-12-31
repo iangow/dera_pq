@@ -803,7 +803,7 @@ Reported total    58,048</code></pre>
 <pre><code>Revenue Recognition Base Management and Incentive Management Fees</code></pre>
 </div>
 </div>
-<p>Retrieving the same text from the Parquet file took <strong>15 ms</strong> with Polars. With pandas, retrieving it from the extracted files took <strong>6.81 s</strong>. For the pandas timing, I adapted the SEC notebook to read <code>txt.tsv</code> in chunks of 100,000 rows. The original notebook reads the whole file at once.</p>
+<p>Retrieving the same text from the Parquet file took <strong>15 ms</strong> with Polars. With pandas, retrieving it from the extracted files took <strong>6.81 s</strong>. For the pandas timing, I first identified Marriott’s 10-K in <code>sub.tsv</code> and then searched <code>txt.tsv</code> in chunks of 100,000 rows. The SEC notebook reads both files in full and merges them before filtering.</p>
 <section id="reading-directly-from-a-local-zip" class="level3">
 <h3 class="anchored" data-anchor-id="reading-directly-from-a-local-zip">Reading directly from a local ZIP</h3>
 <p>If you already have <code>2024q1_notes.zip</code>, you can run the same query without creating any Parquet files. <code>dp.scan_dera_zip()</code> looks in the working directory and then in the ZIP cache. With <code>streaming=True</code>, it reads both tables in batches without writing the extracted files to disk.</p>
@@ -814,7 +814,43 @@ Reported total    58,048</code></pre>
 <span id="cb24-4"><a href="#cb24-4" aria-hidden="true" tabindex="-1"></a>    policy_zip <span class="op">=</span> marriott_policy(data[<span class="st">"sub_notes"</span>], data[<span class="st">"txt_notes"</span>])</span>
 <span id="cb24-5"><a href="#cb24-5" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb24-6"><a href="#cb24-6" aria-hidden="true" tabindex="-1"></a>policy_zip <span class="op">==</span> policy</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>Polars retrieved the same 40,762 characters from the local ZIP in <strong>1.32 s</strong>.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> Even with the data still compressed, the query was about five times as fast as the pandas query on the extracted files. For repeated queries, converting the tables to Parquet once saves us from decompressing and parsing the same text each time.</p>
+<p>Polars retrieved the same 40,762 characters from the local ZIP in <strong>1.32 s</strong>.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> Even with the data still compressed, the query was about five times as fast as the pandas query on the extracted files.</p>
+<p>Creating <code>txt_notes_2024q1.parquet</code> from the local ZIP with <code>dp.convert_dera_file()</code> took <strong>1.15 s</strong> and used <strong>0.85 GiB</strong> of memory at its peak. We can then run new queries without having to decompress and parse <code>txt.tsv</code> again.</p>
+</section>
+<section id="how-much-memory-did-the-query-use" class="level3">
+<h3 class="anchored" data-anchor-id="how-much-memory-did-the-query-use">How much memory did the query use?</h3>
+<p>In both pandas queries below, I selected Marriott’s 10-K before reading <code>txt.tsv</code>. Reading the text in chunks reduced peak memory use by <strong>56%</strong>.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">How we read the data</th>
+<th style="text-align: right;">Peak memory</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">pandas, all of <code>txt.tsv</code> at once</td>
+<td style="text-align: right;">3.39 GiB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">pandas, 100,000 rows at a time</td>
+<td style="text-align: right;">1.49 GiB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Polars, local ZIP with <code>streaming=False</code></td>
+<td style="text-align: right;">1.46 GiB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Polars, local ZIP with <code>streaming=True</code></td>
+<td style="text-align: right;">0.33 GiB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Polars, Parquet files</td>
+<td style="text-align: right;">0.23 GiB</td>
+</tr>
+</tbody>
+</table>
+<p>Without <code>streaming=True</code>, the Polars query on the ZIP used about as much memory as pandas reading in chunks.</p>
 </section>
 </section>
 <section id="amazon" class="level2">
@@ -911,7 +947,7 @@ Reported total    58,048</code></pre>
 <div id="quarto-appendix" class="default"><section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes"><h2 class="anchored quarto-appendix-heading">Footnotes</h2>
 
 <ol>
-<li id="fn1"><p>The timings are medians of three runs on one Mac. They exclude downloading the ZIP, extracting the files for pandas and creating the Parquet files.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn1"><p>These figures are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 </ol>
 </section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">
