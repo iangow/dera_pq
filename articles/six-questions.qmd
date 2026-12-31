@@ -35,7 +35,8 @@ The examples fetch only the tables they need.
 Question 1 reads directly from the SEC.
 Questions 2–6 save Parquet files and reuse them on subsequent runs.
 
-If you start with no local data, you'll download about **555 MiB** from the SEC as you work through all six questions.
+The [SEC's setup script](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/Populate_Data.py) downloads five ZIP files totaling **981 MiB** for the original notebooks.
+With `dera_pq`, you'll download about **555 MiB** (43% less) if you start with no local data and work through all six questions.
 That excludes the [optional ZIP comparison in question 5](#reading-directly-from-a-local-zip).
 Allow a couple of gigabytes of free space for all six examples.
 
