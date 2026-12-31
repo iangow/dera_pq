@@ -1,4 +1,15 @@
-# dera.pq and dera-pq 0.1.0 (unreleased)
+# dera.pq and dera-pq 0.1.1 (2026-12-31)
+
+* In a Python notebook or console, call `configure()` without arguments
+  to enter missing settings. The package offers to save them in the
+  working directory's `.env`. Supplying settings directly still skips
+  the prompts unless you pass `save=True`.
+* The six SEC examples now fetch the tables they need directly from SEC
+  ZIPs and reuse local Parquet files or cached ZIPs when available.
+  You can download the notebook from the guide.
+* Build Python source distributions in POSIX pax format.
+
+# dera.pq and dera-pq 0.1.0 (2026-12-31)
 
 ## Reading and configuring data
 
