@@ -45,6 +45,13 @@ Start with the first quarter of 2024. Either call downloads the archive and writ
 update_dera_notes_file("2024q1_notes.zip")
 ```
 
+To convert up to three of the eight tables at once, add `workers = 3`.
+The default is one. For tables of at least 256 MiB uncompressed, such
+as `txt_notes` in this quarter, builds with `libarchive` automatically
+decompress the next block in memory while R parses the current one.
+Set `prefetch = FALSE` to disable read-ahead. Other builds read ahead
+only if you set `prefetch = TRUE`, using `callr` and temporary files.
+
 ### Python
 
 ```python
@@ -125,6 +132,65 @@ The filing date and acceptance timestamp serve different purposes. The latter re
 
 For a comparison of every accession in the quarter, see [Which filings do the notes add?](filing-coverage.qmd).
 
+## Which date did Apple report? {#reported-date}
+
+The [net sales example](../getting-started.qmd#apple-sales) uses `ddate`
+from the numeric facts. To find the exact quarter end in Apple's 10-Q,
+look up the text fact tagged `DocumentPeriodEndDate`. The accession number
+from the previous example restricts the search to one filing.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```{r}
+#| results: hide
+accession <- filing$adsh
+dates <- load_dera("txt_notes", "2024q1") |>
+  filter(adsh == accession, tag == "DocumentPeriodEndDate") |>
+  select(ddate, value) |>
+  collect()
+dates
+```
+
+### Python
+
+```{python}
+#| results: hide
+accession = filing.item(0, "adsh")
+dates = (
+    dp.load_dera("txt_notes", "2024q1")
+    .filter(
+        pl.col("adsh") == accession,
+        pl.col("tag") == "DocumentPeriodEndDate",
+    )
+    .select("ddate", "value")
+    .collect()
+)
+print(dates)
+```
+
+:::
+
+```{python}
+#| include: false
+date_label = dates.item(0, "ddate").isoformat()
+date_value = dates.item(0, "value")
+assert dates.height == 1
+```
+
+```{r}
+#| echo: false
+stopifnot(nrow(dates) == 1, as.character(dates$ddate) == py$date_label,
+          dates$value == py$date_value, dates$ddate - as.Date(dates$value) == 1)
+knitr::kable(data.frame(filing$filed, dates$ddate, dates$value),
+             col.names = c("Filed", "DERA date (ddate)", "Reported end (value)"))
+```
+
+Apple's reported quarter end falls one day before the DERA date.
+A join on equal dates would miss this match. Use `adsh` to identify the
+filing and choose the date that answers your question.
+
 ## Update all available periods
 
 The initial download can be large. Subsequent runs check the revision metadata of the component files and process only missing or changed periods.
@@ -137,18 +203,22 @@ The initial download can be large. Subsequent runs check the revision metadata o
 updates <- update_dera_notes()
 ```
 
-By default this also moves Parquet files for periods that disappear from the SEC listing to `dera_notes/archive/`. Set `archive_orphans = FALSE` to leave those files in place.
-
 ### Python
 
 ```python
-files = dp.available_dera_notes()["file"]
-updates = dp.update_dera(files=files)
+updates = dp.update_dera_notes()
 ```
 
-Python leaves other local periods in place. To choose particular periods, supply just those filenames.
+This calls `dp.update_dera(dataset="dera_notes")`. To refresh only the numeric facts, use `dp.update_dera_notes(tables="num_notes")`.
 
 :::
+
+When the SEC replaces monthly ZIPs with a quarterly ZIP, both packages
+move the retired months' Parquet files to `dera_notes/archive/` after a
+successful refresh. They report the periods and destination. To keep
+these files in place, use `archive_orphans = FALSE` in R or
+`archive_orphans=False` in Python. Updating a specific ZIP leaves other
+periods alone.
 
 ## Read across periods
 

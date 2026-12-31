@@ -14,6 +14,14 @@ install.packages("pak")
 pak::pak("iangow/dera_pq")
 ```
 
+Building from source requires a C++ compiler. The installer looks for
+`libarchive` via `pkg-config` and tests whether it can link the library and
+its dependencies (statically on macOS and Windows). If the test fails,
+installation continues with the R reader. To require or disable the native
+reader, pass `--configure-args=--enable-libarchive` or
+`--configure-args=--disable-libarchive` to `R CMD INSTALL`. For a binary
+installation, the build determines which reader is available.
+
 ## Project settings
 
 Put your own paths and SEC contact in a local `.env` file. R also reads
@@ -69,6 +77,16 @@ update_dera_file("2024q1.zip")
 update_dera_notes_file("2024q1_notes.zip")
 ```
 
+To convert several tables at once, try
+`update_dera_notes_file("2024q1_notes.zip", workers = 3)`. The four R
+update functions default to one worker. Downloads remain sequential.
+
+For ZIP members of at least 256 MiB uncompressed, builds with `libarchive`
+automatically decompress the next block in memory while R parses the
+current one. Set `prefetch = FALSE` to turn this off. Without `libarchive`,
+read-ahead is off by default. Setting `prefetch = TRUE` on those builds
+uses the optional `callr` package and temporary files.
+
 The standard financial-statement files are written under
 `$DATA_DIR/dera`. The financial-statement-and-notes files are written under
 `$DATA_DIR/dera_notes`.
@@ -116,10 +134,12 @@ In Python, `archive=True` saves replaced Parquet files under `archive/`
 with the old SEC ZIP revision in the filename. The download step keeps
 the previous ZIP and its metadata if the cached ZIP changes.
 
-Use `dp.update_dera_file()` for a single download and conversion or
-`dp.update_dera()` for incremental updates across all statement quarters.
+Use `dp.update_dera_file()` for a single download and conversion. For
+incremental updates, use `dp.update_dera()` for statements and
+`dp.update_dera_notes()` for notes. Both R and Python report when they
+archive retired notes periods after a successful refresh.
 Pass `files=` to choose ZIPs and `tables=` to convert a subset. For example,
-`dp.update_dera(files=["2024q1_notes.zip"], tables=["num_notes", "dim_notes"])`
+`dp.update_dera_notes(files="2024q1_notes.zip", tables=["num_notes", "dim_notes"])`
 keeps just those two tables current. Omitting `tables` selects all four
 statement tables or all eight notes tables in each requested ZIP.
 

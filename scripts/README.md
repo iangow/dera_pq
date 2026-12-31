@@ -9,7 +9,7 @@ Rscript scripts/build-site.R
 
 Use Quarto, uv, R with the package imports, pkgdown 2.2 or later, knitr,
 rmarkdown and reticulate. The examples read the four standard 2024 Q1
-tables and the corresponding `sub_notes` file. The 10-K example compares
+tables and the corresponding `sub_notes` and `txt_notes` files. The 10-K example compares
 the R and Python results across all local `sub` quarters. The notes
 inventory comparison reads only the Parquet footers.
 The build stops if a required input is missing. No SEC credentials or data refresh are needed.
@@ -37,6 +37,36 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory site/_site
 Publishing is a separate step. Only after reviewing the local build,
 `Rscript scripts/deploy-site.R` publishes that build to `gh-pages` without
 rerunning the examples.
+
+## Refresh the worked examples
+
+Each R and Python function page includes an example with its output. Normal
+renders use the Markdown saved in `scripts/examples.md`. Edit the executable
+source in `scripts/examples.Rmd`, then refresh with a configured
+`SEC_USER_AGENT` and the `withr` package installed.
+
+```sh
+Rscript scripts/build-site.R --refresh-examples
+```
+
+The refresh runs in a separate process with disposable `RAW_DATA_DIR` and
+`DATA_DIR` directories. It downloads the 2024 Q1 statement and notes
+ZIPs, reuses them across languages and reads the statement filing records
+directly from the SEC once. It verifies that both SEC pages list the selected
+files. Only the 2024 Q1 link from each listing is exposed to the discovery
+and bulk update examples. Revision checks use the live SEC headers. In
+ordinary use the listing functions check all periods.
+
+Headings in the source identify the language and one or more functions that
+share an example. The site build checks the mapping for every reference page.
+Review and keep the refreshed Markdown with the source. No ZIPs, Parquet
+files or settings belong in the site. To avoid a full download on refresh,
+set `DERA_EXAMPLE_CACHE` to a ZIP cache root containing the two 2024 Q1 ZIPs
+and their `.zip.dcf` records under `dera/` and `dera_notes/`. The script copies
+these files to temporary storage before checking the live revisions. Changes
+stay in the temporary copy. Without a seed cache, allow about 710 MiB of
+downloads per refresh. The flag can be combined with
+`--tidy-finance`.
 
 ## Include the Tidy Finance book
 

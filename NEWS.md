@@ -2,6 +2,25 @@
 
 ## Reading and configuring data
 
+* In R, read ZIP members in blocks and write successive row groups to
+  one Parquet file. Repair extra tabs at the byte level. During a repair,
+  stage Arrow batches in a temporary file so late quoting problems can
+  be recorded without losing earlier footnotes. R no longer depends on
+  `readr`.
+* R updates now accept `workers` to convert tables from a ZIP in parallel.
+  The default remains one worker. Builds with `libarchive` now read ahead
+  in memory by default for ZIP members of at least 256 MiB uncompressed.
+  Set `prefetch = FALSE` to disable this. Other builds read ahead only
+  when you set `prefetch = TRUE`, using `callr` and temporary files.
+  Downloads remain sequential.
+* In Python, `update_dera_notes()` calls `update_dera(dataset="dera_notes")`
+  to refresh all eight notes tables, matching the R interface.
+  Both packages report when they archive Parquet files for
+  periods the SEC has stopped listing. Python limits this to the selected
+  tables and skips it when given explicit filenames.
+* Restore the leading zero in numeric dates such as `02020630` when
+  reading them in Python, as R does.
+
 * In Python, use `doctor()` to inspect configuration without revealing the
   SEC contact and `check_dera()` to check one local period. The CLI uses
   the same functions. Set session defaults with `configure()` and clear

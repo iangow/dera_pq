@@ -107,6 +107,19 @@ A single call downloads the source ZIP, verifies its contents and writes the tab
 update_dera_file("2024q1.zip")
 ```
 
+For larger updates, `workers = 3` lets R convert up to three tables
+from the same ZIP at once. R downloads one ZIP at a time and reuses
+the workers across the update. The default is `workers = 1`.
+
+For each table of at least 256 MiB uncompressed, R can decompress the
+next block while parsing the current one, even with a single worker.
+Builds with `libarchive` do this by default using a background thread
+and an in-memory buffer. Set `prefetch = FALSE` to turn it off.
+
+Without `libarchive`, read-ahead is off by default. You can opt in with
+`prefetch = TRUE` if you have `callr` installed. This uses a background
+R process and up to two temporary blocks per active large table.
+
 ### Python
 
 ```python
@@ -181,6 +194,97 @@ knitr::kable(forms, col.names = c("Form", "Filings"), format.args = list(big.mar
 ```
 
 The archive identifies the filing quarter. A 10-K filed in early 2024 may describe a fiscal year that ended in 2023. Use `filed` for the filing date and `period` for the reporting period.
+
+## How much did Apple sell? {#apple-sales}
+
+The same revenue tag can appear dozens of times in one filing. Use the
+accession number (`adsh`) to find Apple's 10-Q, then keep quarterly USD
+amounts without a segment or co-registrant. This leaves the consolidated
+total for each period presented. Adding the product and geographic
+breakdowns to those totals would count the same sales several times.
+
+::: {.panel-tabset group="language"}
+
+### R
+
+```{r}
+#| results: hide
+apple <- load_dera("sub", "2024q1") |>
+  filter(cik == 320193, form == "10-Q") |>
+  select(adsh) |>
+  collect()
+stopifnot(nrow(apple) == 1)
+accession <- apple$adsh
+
+sales <- load_dera("num", "2024q1") |>
+  filter(adsh == accession,
+         tag == "RevenueFromContractWithCustomerExcludingAssessedTax",
+         uom == "USD", qtrs == 1, is.na(segments), is.na(coreg)) |>
+  select(ddate, value) |>
+  arrange(ddate) |>
+  collect()
+sales
+```
+
+### Python
+
+```{python}
+#| results: hide
+import polars as pl
+
+accession = (
+    dp.load_dera("sub", "2024q1")
+    .filter(pl.col("cik") == 320193, pl.col("form") == "10-Q")
+    .select("adsh")
+    .collect()
+    .item()
+)
+
+sales = (
+    dp.load_dera("num", "2024q1")
+    .filter(
+        pl.col("adsh") == accession,
+        pl.col("tag") == "RevenueFromContractWithCustomerExcludingAssessedTax",
+        pl.col("uom") == "USD",
+        pl.col("qtrs") == 1,
+        pl.col("segments").is_null(),
+        pl.col("coreg").is_null(),
+    )
+    .select("ddate", "value")
+    .sort("ddate")
+    .collect()
+)
+print(sales)
+```
+
+:::
+
+```{python}
+#| include: false
+sales_dates = [d.isoformat() for d in sales["ddate"]]
+sales_values = sales["value"].to_list()
+```
+
+```{r}
+#| echo: false
+stopifnot(
+  identical(accession, py$accession), nrow(sales) == 2,
+  !anyDuplicated(sales$ddate), all(is.finite(sales$value)),
+  identical(as.character(sales$ddate), unlist(py$sales_dates)),
+  identical(sales$value, unlist(py$sales_values))
+)
+growth <- 100 * (sales$value[2] / sales$value[1] - 1)
+sales |>
+  mutate(value = value / 1e6) |>
+  knitr::kable(col.names = c("DERA date", "Net sales (USD millions)"),
+               format.args = list(big.mark = ",", scientific = FALSE))
+```
+
+The filing includes a prior-year comparison, so we can calculate the
+**`r sprintf("%.1f%%", growth)` increase** from a single ZIP.
+The date in `ddate` can differ from the company's fiscal quarter end.
+[Check the date Apple reported](articles/getting-dera-notes.qmd#reported-date)
+in the text facts for the same filing.
 
 ## Filter rows and select columns {#filter-and-select}
 
@@ -524,14 +628,33 @@ With no arguments, `update_dera()` checks all statement quarters. The first full
 
 ```r
 updates <- update_dera()
+notes <- update_dera_notes()
 ```
 
 ### Python
 
 ```python
 updates = dp.update_dera()
+notes = dp.update_dera_notes()
 ```
 
 :::
+
+The second call refreshes all eight notes tables. Both packages report
+when they [archive periods the SEC has retired](articles/cache.qmd#retired-periods).
+In Python, `dp.update_dera_notes()` calls `dp.update_dera(dataset="dera_notes")`.
+To refresh just one table, use `dp.update_dera_notes(tables="num_notes")`.
+
+R reads each ZIP member in blocks and writes successive groups of rows
+to a single Parquet file. A stray quote can change how the whole table
+should be read. In that case, R discards the partial output and rereads
+the member. It saves the repaired batches in a temporary Arrow file
+until it can include all the diagnostics in the Parquet metadata.
+Allow space for this file in R’s temporary directory when processing
+older notes.
+
+Some early `txt_notes` files contain extra tabs in the final text field.
+Both packages replace those tabs with spaces and record the affected
+line numbers in the Parquet metadata. Line 1 is the header.
 
 See [Sharing a ZIP cache](articles/cache.qmd) to move between languages and [Which filings do the notes add?](articles/filing-coverage.qmd) to compare the two data sets.

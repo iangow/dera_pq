@@ -1,6 +1,6 @@
 #!/usr/bin/env Rscript
 
-# Render the joint site locally. No example downloads or updates the data.
+# SEC requests are opt-in and run in a disposable project.
 script <- sub("^--file=", "", grep("^--file=", commandArgs(), value = TRUE)[1])
 root <- normalizePath(file.path(dirname(script), ".."))
 setwd(root)
@@ -22,7 +22,7 @@ if (!nzchar(data_dir)) stop("Set DATA_DIR to the local Parquet repository.")
 Sys.setenv(DATA_DIR = normalizePath(data_dir, mustWork = TRUE),
            PYTHON_DOTENV_DISABLED = "1")
 files <- c(file.path("dera", paste0(c("sub", "tag", "num", "pre"), "_2024q1.parquet")),
-           "dera_notes/sub_notes_2024q1.parquet")
+           "dera_notes/sub_notes_2024q1.parquet", "dera_notes/txt_notes_2024q1.parquet")
 missing <- files[!file.exists(file.path(data_dir, files))]
 if (length(missing)) stop("Missing inputs under DATA_DIR: ", toString(missing))
 
@@ -39,12 +39,44 @@ pkg <- file.path(tempdir(), "dera.pq")
 lib <- file.path(tempdir(), "library")
 dir.create(lib)
 dir.create(pkg)
-inputs <- c("DESCRIPTION", "LICENSE", "NAMESPACE", "R", "man", "_pkgdown.yml")
+inputs <- c("DESCRIPTION", "LICENSE", "NAMESPACE", "R", "man", "_pkgdown.yml",
+            "src", "configure", "configure.win")
 stopifnot(all(file.copy(inputs, pkg, recursive = TRUE)))
-run(file.path(R.home("bin"), "R"), c("CMD", "INSTALL", "-l", lib, pkg))
+run(file.path(R.home("bin"), "R"), c("CMD", "INSTALL", "--preclean", "-l", lib, pkg))
 Sys.setenv(R_LIBS = paste(c(lib, .libPaths()), collapse = .Platform$path.sep))
 pkgdown::build_site(pkg, install = FALSE, examples = FALSE,
                     preview = FALSE, new_process = FALSE)
+
+# Share one executed example between related reference pages. Refresh only
+# on request, in a separate process with its own ZIP and Parquet directories.
+if ("--refresh-examples" %in% commandArgs(trailingOnly = TRUE)) {
+  withr::with_envvar(c(SEC_USER_AGENT = .dera_setting("SEC_USER_AGENT")),
+    run(file.path(R.home("bin"), "Rscript"),
+        c("--vanilla", "scripts/refresh-examples.R")))
+}
+examples <- readLines("scripts/examples.md", encoding = "UTF-8")
+stamp <- sub("^<!-- Executed (.*) -->$", "\\1", examples[1])
+starts <- grep("^## (r|python) ", examples)
+ends <- c(starts[-1] - 1L, length(examples))
+worked <- list()
+for (i in seq_along(starts)) {
+  keys <- strsplit(examples[starts[i]], " ", fixed = TRUE)[[1]]
+  body <- examples[(starts[i] + 1L):ends[i]]
+  for (name in keys[-(1:2)]) {
+    key <- paste(keys[2], name)
+    if (!is.null(worked[[key]])) stop("Duplicate example for ", key)
+    if (!any(grepl(paste0(name, "("), body, fixed = TRUE))) {
+      stop("Example does not call ", key)
+    }
+    worked[[key]] <- c("", "## Worked example", body,
+      paste0("*Run on ", stamp, " with temporary ZIP and Parquet directories.*"))
+  }
+}
+example_for <- function(language, name) {
+  key <- paste(language, name)
+  if (is.null(worked[[key]])) stop("Missing worked example for ", key)
+  worked[[key]]
+}
 
 setwd("site")
 stopifnot(file.copy("../python/src/dera_pq/llms.txt", "llms.txt", overwrite = TRUE))
@@ -90,7 +122,7 @@ for (file in r_files) {
     if (name %in% common) {
       text <- c(text, "", sprintf("[Python equivalent](../python/%s.qmd)", name))
     }
-    page(target, paste(name, "(R)"), text)
+    page(target, paste(name, "(R)"), c(text, example_for("r", name)))
   }
 }
 
@@ -107,7 +139,8 @@ for (file in py_files) {
     if (name %in% common) {
       text <- c(text, "", sprintf("[R equivalent](../reference/%s.qmd)", name))
     }
-    page(target, paste(name, "(Python)"), c(anchor, text))
+    page(target, paste(name, "(Python)"),
+         c(anchor, text, example_for("python", name)))
   }
 }
 

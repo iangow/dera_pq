@@ -96,7 +96,24 @@ dera/
       2024q1.zip.dcf
 ```
 
-Both copies keep the SEC filename. R’s `archive_orphans` option concerns Parquet files for notes periods the SEC no longer lists. It operates independently of ZIP archiving.
+Both copies keep the SEC filename.
+
+## When the SEC replaces months with quarters {#retired-periods}
+
+The [SEC notes listing](https://www.sec.gov/data-research/sec-markets-data/financial-statement-notes-data-sets)
+eventually replaces monthly ZIPs with quarterly ZIPs. A quarterly file can
+differ from the three monthly files. To keep the active repository aligned
+with the listing, `update_dera_notes()` in R and
+`dp.update_dera_notes()` in Python move retired periods to
+`dera_notes/archive/` after a successful refresh. Each message gives the
+period, file count and archive location. `load_dera()` skips archived files.
+
+Python applies this rule only to the tables you request. For example,
+`dp.update_dera_notes(tables="num_notes")` leaves `sub_notes` alone. Specifying
+individual ZIP filenames leaves other periods in place in both languages.
+To retain retired files in the active directory, set `archive_orphans = FALSE`
+in R or `archive_orphans=False` in Python. This works independently of
+`archive`, which controls backups when replacing an existing file.
 
 ## Keep earlier Parquet files in Python {#parquet-archives}
 
