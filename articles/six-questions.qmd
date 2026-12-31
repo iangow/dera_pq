@@ -227,9 +227,9 @@ sub_notes = dp.load_dera("sub_notes", "2024q1")
 num_notes = dp.load_dera("num_notes", "2024q1")
 
 
-def get_10k(cik):
+def get_10k(sub, cik):
     return (
-        sub_notes
+        sub
         .filter(pl.col("cik") == cik, pl.col("form") == "10-K")
         .select("adsh")
     )
@@ -245,7 +245,7 @@ year_end = pl.date(2023, 12, 31)
 
 delta = (
     num_notes
-    .join(get_10k(27904), on="adsh", how="semi")
+    .join(get_10k(sub_notes, 27904), on="adsh", how="semi")
     .filter(
         pl.col("tag") == revenue,
         pl.col("ddate") == year_end,
@@ -297,24 +297,37 @@ print(f"Reported total  {total / 1e6:>8,.0f}")
 ## 5. Where does Marriott discuss revenue? {#marriott}
 
 A single text fact can contain an entire note.
-Following the [fifth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb), we retrieve Marriott's summary of significant accounting policies.
-We use `.item()` because we expect just one cell.
+The [fifth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb) uses pandas to merge two extracted files, `sub.tsv` and `txt.tsv`, on `adsh`.
+It then selects Marriott's summary of significant accounting policies.
+
+We already have the filings (`sub_notes`) from question 4.
+Here `dp.update_dera_file()` creates `txt_notes_2024q1.parquet` if we don't already have a readable copy.
+`dp.load_dera()` opens that Parquet file as a Polars LazyFrame.
+Polars scans the file when we call `.collect()`.
 
 ```{python}
 dp.update_dera_file(
     "2024q1_notes.zip", tables="txt_notes", skip_existing=True, source="sec"
 )
 txt_notes = dp.load_dera("txt_notes", "2024q1")
+```
 
-policy = (
-    txt_notes
-    .join(get_10k(1048286), on="adsh", how="semi")
-    .filter(pl.col("tag") == "SignificantAccountingPoliciesTextBlock")
-    .select("value")
-    .collect()
-    .item()
-)
+Putting the query in a function lets us run it on both the Parquet files and the original ZIP.
+We expect one matching fact and use `.item()` to get its text.
 
+```{python}
+def marriott_policy(sub, txt):
+    return (
+        txt
+        .join(get_10k(sub, 1048286), on="adsh", how="semi")
+        .filter(pl.col("tag") == "SignificantAccountingPoliciesTextBlock")
+        .select("value")
+        .collect()
+        .item()
+    )
+
+
+policy = marriott_policy(sub_notes, txt_notes)
 print(f"{len(policy):,} characters, {policy.lower().count('revenue')} matches")
 ```
 
@@ -326,8 +339,34 @@ start = policy.lower().index("revenue")
 print(policy[start:].split(" : ", 1)[0])
 ```
 
-Retrieving the same text took **15 ms** with Polars on Parquet and **6.81 s** with pandas reading the extracted text in 100,000-row chunks.
-These are medians of three local queries on one Mac, excluding file preparation.
+Retrieving the same text from the Parquet file took **15 ms** with Polars.
+With pandas, retrieving it from the extracted files took **6.81 s**.
+For the pandas timing, I adapted the SEC notebook to read `txt.tsv` in chunks of 100,000 rows.
+The original notebook reads the whole file at once.
+
+### Reading directly from a local ZIP
+
+If you already have `2024q1_notes.zip`, you can run the same query without creating any Parquet files.
+`dp.scan_dera_zip()` looks in the working directory and then in the ZIP cache.
+With `streaming=True`, it reads both tables in batches without writing the extracted files to disk.
+
+The earlier calls with `source="sec"` don't save the full ZIP.
+If you need a copy to try this example, `dp.download_dera_file("2024q1_notes.zip")` will save it in the cache (591 MiB).
+
+```python
+with dp.scan_dera_zip(
+    "2024q1_notes.zip", tables=["sub_notes", "txt_notes"], streaming=True
+) as data:
+    policy_zip = marriott_policy(data["sub_notes"], data["txt_notes"])
+
+policy_zip == policy
+```
+
+Polars retrieved the same 40,762 characters from the local ZIP in **1.32 s**.[^q5-times]
+Even with the data still compressed, the query was about five times as fast as the pandas query on the extracted files.
+For repeated queries, converting the tables to Parquet once saves us from decompressing and parsing the same text each time.
+
+[^q5-times]: The timings are medians of three runs on one Mac. They exclude downloading the ZIP, extracting the files for pandas and creating the Parquet files.
 
 ## 6. Which measures did Amazon define? {#amazon}
 
@@ -358,7 +397,7 @@ How many distinct tags do we find?
 ```{python}
 amazon = (
     num_notes
-    .join(get_10k(1018724), on="adsh", how="semi")
+    .join(get_10k(sub_notes, 1018724), on="adsh", how="semi")
     .filter(
         pl.col("version") == pl.col("adsh"),
         pl.col("ddate") == year_end,
