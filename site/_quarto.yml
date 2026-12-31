@@ -11,6 +11,7 @@ project:
   resources:
     - /objects.json
     - /llms.txt
+    - /articles/six-questions.ipynb
 
 website:
   title: dera_pq

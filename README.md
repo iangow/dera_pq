@@ -124,12 +124,13 @@ archived files keep the SEC filename. This option is independent of
 
 The independent [Python package](python/README.md) shares the R ZIP cache
 and can resume interrupted transfers in either direction. It converts both
-statements and notes. For network requests,
-set `SEC_USER_AGENT` in `.env` or the Python environment.
+statements and notes. In a notebook or console, call `dp.configure()` to
+enter missing settings and optionally save them to a private `.env` file.
 
 ```python
 import dera_pq as dp
 
+dp.configure()
 zip_path = dp.download_dera_file("2024q1.zip", archive=True)
 paths = dp.convert_dera_file(zip_path, data_dir="./example-data", archive=True)
 ```

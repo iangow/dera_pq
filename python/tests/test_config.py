@@ -59,6 +59,99 @@ def test_unset_directory_falls_back_to_cwd(tmp_path):
     assert not info["user_agent_configured"]
 
 
+def test_interactive_setup_and_repeat(tmp_path, monkeypatch, capsys):
+    prompts = []
+    contacts = iter(["", "invalid", AGENT])
+    answers = iter(["tables", "raw files", "yes"])
+
+    def contact(prompt):
+        assert "SEC_USER_AGENT" in prompt
+        prompts.append(prompt)
+        return next(contacts)
+
+    def respond(prompt):
+        prompts.append(prompt)
+        return next(answers)
+
+    monkeypatch.setattr("getpass.getpass", contact)
+    monkeypatch.setattr("builtins.input", respond)
+    path = tmp_path / ".env"
+    assert dp.configure() == path
+    assert len(prompts) == 6
+    assert "DATA_DIR" in prompts[3] and "RAW_DATA_DIR" in prompts[4]
+    assert str(path) in prompts[-1]
+    assert "pat@example.org" not in "".join(prompts) + capsys.readouterr().out
+    assert os.getenv("SEC_USER_AGENT") is None
+    dp.reset_config()
+    assert dp.configure() is None  # Saved settings require no further input.
+    assert dp.dera_user_agent() == AGENT
+    assert dp.dera_data_dir() == tmp_path / "tables"
+    assert dp.dera_cache_dir() == tmp_path / "raw files/dera"
+
+
+def test_interactive_only_missing_settings(tmp_path, monkeypatch):
+    path = tmp_path / ".env"
+    path.write_text("OTHER=keep\nDATA_DIR=tables\nSEC_USER_AGENT=invalid\n")
+    monkeypatch.setenv("RAW_DATA_DIR", "existing")
+    monkeypatch.setattr("getpass.getpass", lambda _: AGENT)
+
+    def confirm(prompt):
+        assert "Save SEC_USER_AGENT to" in prompt and "DATA_DIR" not in prompt
+        return "y"
+
+    monkeypatch.setattr("builtins.input", confirm)
+    assert dp.configure() == path
+    dp.reset_config()
+    assert dp.dera_user_agent() == AGENT
+    assert dp.dera_data_dir() == Path("tables")
+    assert dp.dera_cache_dir() == Path("existing/dera")
+    assert "OTHER=keep" in path.read_text()
+    assert "RAW_DATA_DIR" not in path.read_text()
+
+
+@pytest.mark.parametrize("options", [{}, {"save": False}])
+def test_interactive_session_only(tmp_path, monkeypatch, options):
+    dp.configure(user_agent=AGENT)
+    cache = dp.dera_cache_dir()
+    monkeypatch.setattr("getpass.getpass", lambda _: pytest.fail("unexpected"))
+    answers = iter(["", ""] if options else ["", "", ""])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    assert dp.configure(**options) is None
+    assert not list(answers)
+    assert dp.dera_data_dir() == tmp_path
+    assert dp.dera_cache_dir() == cache
+    assert dp.dera_user_agent() == AGENT
+    assert not (tmp_path / ".env").exists()
+
+
+def test_interrupted_setup_keeps_session(tmp_path, monkeypatch):
+    monkeypatch.setattr("getpass.getpass", lambda _: AGENT)
+
+    def unavailable(prompt):
+        raise EOFError
+
+    monkeypatch.setattr("builtins.input", unavailable)
+    with pytest.raises(ValueError, match="configure"):
+        dp.configure()
+    assert not dp.doctor()["user_agent_configured"]
+    assert not (tmp_path / ".env").exists()
+
+
+def test_new_project_file_keeps_parent_contact_private(tmp_path, monkeypatch):
+    (tmp_path / ".env").write_text(f"SEC_USER_AGENT={AGENT}\n")
+    project = tmp_path / "notebooks"
+    project.mkdir()
+    monkeypatch.chdir(project)
+    monkeypatch.setattr("getpass.getpass", lambda _: pytest.fail("unexpected"))
+    answers = iter(["tables", "zips", "yes"])
+    monkeypatch.setattr("builtins.input", lambda _: next(answers))
+    path = dp.configure()
+    assert path == project / ".env"
+    assert "SEC_USER_AGENT" not in path.read_text()
+    assert dp.dera_user_agent() == AGENT
+    assert dp.configure() is None
+
+
 @pytest.mark.parametrize("answer", ["", "n", "No", "maybe", EOFError, OSError])
 def test_only_explicit_yes_writes(answer, monkeypatch):
     def respond(prompt):

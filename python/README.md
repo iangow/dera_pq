@@ -22,19 +22,26 @@ a Rust helper for streaming queries and automatic conversion. The universal
 wheel and a normal source install use the Python fallback. Neither requires
 a local compiler. Run `dera-pq doctor --json` to check `field_counter`.
 
-## Download and update
+## Set up your project
 
-Put your own paths and contact in a project `.env` file excluded from Git.
+In a notebook or Python console, run
 
-```text
-DATA_DIR=~/pq_data
-RAW_DATA_DIR=/Volumes/External/raw_data
-SEC_USER_AGENT="Jane Doe jane@example.com"
+```python
+import dera_pq as dp
+
+dp.configure()
 ```
 
-You can also set defaults for a single Python session. Use `doctor()`
-to inspect the effective paths and check whether a valid SEC contact is
-configured. It works offline and keeps the contact private.
+The package asks only for missing settings. Enter your name and email
+address for SEC requests (`SEC_USER_AGENT`). Choose directories for
+Parquet files (`DATA_DIR`) and ZIP files (`RAW_DATA_DIR`), or press Enter
+to accept the working directory and the platform's R cache, respectively.
+Type `y` to save the new settings to `.env` in the working directory.
+Press Enter to keep them in memory. Keep `.env` out of Git.
+
+In a script, supply any settings you want to change directly. This skips
+the prompts. Use `doctor()` to check the effective settings offline
+without displaying the contact.
 
 ```python
 import dera_pq as dp
@@ -48,9 +55,8 @@ print(dp.doctor())
 print(dp.check_dera("2024q1", "dera_notes", tables="num_notes"))
 ```
 
-Add `save=True` to the call to ask before saving the supplied settings to
-`.env` in the working directory. Answer `y` or `yes` to write the file.
-Other responses keep the settings in memory. Paths become absolute.
+Add `save=True` to the call with arguments to offer to save just those
+settings. Paths become absolute.
 `dp.reset_config()` clears session overrides and leaves saved settings intact.
 
 Explicit arguments take priority over session defaults, followed by the

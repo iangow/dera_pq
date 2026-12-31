@@ -1,5 +1,7 @@
 """Session defaults and offline diagnostics shared with the CLI."""
 
+import getpass
+import warnings
 from importlib.metadata import version
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -82,18 +84,73 @@ def _save(path, values):
         staged.replace(path)
 
 
+def _directory(name, root):
+    if not isinstance(root, (str, Path)):
+        raise TypeError(f"{name} must be a string or Path")
+    if not str(root).strip() or any(c in str(root) for c in "\r\n\0"):
+        raise ValueError(f"{name} must be a nonempty single-line path")
+    return Path(root).expanduser().resolve().as_posix()
+
+
+def _contact(agent):
+    if not isinstance(agent, str):
+        raise TypeError("user_agent must be a string")
+    if not agent.strip() or "\0" in agent:
+        raise ValueError("Provide a contact email for SEC_USER_AGENT")
+    return dera_user_agent(agent)
+
+
+def _prompt_contact():
+    prompt = "SEC_USER_AGENT (your name and email, input hidden): "
+    # Avoid getpass's echoing fallback in environments without secure input.
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        while True:
+            contact = getpass.getpass(prompt)
+            try:
+                return _contact(contact)
+            except ValueError:
+                prompt = "Include a contact email in SEC_USER_AGENT: "
+
+
+def _prompt_missing():
+    values = {}
+    try:
+        if not doctor()["user_agent_configured"]:
+            values["SEC_USER_AGENT"] = _prompt_contact()
+        for key, label, default in (
+            ("DATA_DIR", "Parquet files", Path.cwd()),
+            ("RAW_DATA_DIR", "ZIP files", dera_cache_dir().parent),
+        ):
+            if not setting(key).strip():
+                answer = input(f"{key} ({label}) [{default}]: ").strip()
+                values[key] = _directory(key, answer or default)
+    except (EOFError, OSError, getpass.GetPassWarning) as error:
+        raise ValueError(
+            "No input available. Pass data_dir, raw_data_dir and user_agent "
+            "to configure() directly."
+        ) from error
+    return values
+
+
 def configure(
     *,
     data_dir: str | Path | None = None,
     raw_data_dir: str | Path | None = None,
     user_agent: str | None = None,
-    save: bool = False,
+    save: bool | None = None,
 ) -> Path | None:
     """Set defaults for this Python session and optionally save them.
 
-    Explicit function arguments take priority over these defaults, followed
-    by the nearest ``.env`` and then the process environment. Omitted settings
-    stay unchanged. This function leaves ``os.environ`` alone.
+    Call ``configure()`` without arguments in a notebook or Python console
+    to enter missing settings. The SEC contact is hidden as you type.
+    Press Enter to accept the suggested directory for either type of file.
+    If everything is configured, the call does nothing.
+
+    For scripts, supply one or more settings directly. Omitted settings
+    stay unchanged. Explicit function arguments take priority over session
+    defaults, followed by the nearest ``.env`` and the process environment.
+    This function leaves ``os.environ`` alone.
 
     Parameters
     ----------
@@ -104,9 +161,10 @@ def configure(
     user_agent : str, optional
         SEC contact including an email address (``SEC_USER_AGENT``).
     save : bool, optional
-        Ask before writing only the supplied keys to ``.env`` in the
-        working directory. A blank response or unavailable input keeps
-        the settings in this session only. Keep this file out of Git.
+        Offer to save the new settings to ``.env`` in the working directory.
+        Defaults to True for interactive setup and False when settings
+        are supplied directly. Only ``y`` or ``yes`` writes the file.
+        Keep this file out of Git.
 
     Returns
     -------
@@ -119,29 +177,35 @@ def configure(
     >>> dp.configure(data_dir="~/pq_data", raw_data_dir="~/raw_data")
     >>> dp.reset_config()
     """
-    if not isinstance(save, bool):
+    if save is not None and not isinstance(save, bool):
         raise TypeError("save must be a boolean")
     values = {}
     for name, root in (("DATA_DIR", data_dir), ("RAW_DATA_DIR", raw_data_dir)):
         if root is not None:
-            if not isinstance(root, (str, Path)):
-                raise TypeError(f"{name} must be a string or Path")
-            if not str(root).strip() or any(c in str(root) for c in "\r\n\0"):
-                raise ValueError(f"{name} must be a nonempty single-line path")
-            values[name] = Path(root).expanduser().resolve().as_posix()
+            values[name] = _directory(name, root)
     if user_agent is not None:
-        if not isinstance(user_agent, str):
-            raise TypeError("user_agent must be a string")
-        if not user_agent.strip() or "\0" in user_agent:
-            raise ValueError("Provide a contact email for SEC_USER_AGENT")
-        values["SEC_USER_AGENT"] = dera_user_agent(user_agent)
+        values["SEC_USER_AGENT"] = _contact(user_agent)
     if not values:
-        raise ValueError("Supply data_dir, raw_data_dir or user_agent")
+        values = _prompt_missing()
+        if not values:
+            return None
+        if save is None:
+            save = True
     target = None
     if save:
         path = Path.cwd() / ".env"
         if _confirm(path, values):
+            # A new local .env hides a parent's settings. Keep those in
+            # this session without copying unrequested keys to disk.
+            inherited = {
+                key: setting(key)
+                for key in ("SEC_USER_AGENT", "DATA_DIR", "RAW_DATA_DIR")
+                if key not in values and not path.exists()
+            }
             _save(path, values)
+            for key, value in inherited.items():
+                if value and value != setting(key):
+                    _session[key] = value
             target = path
     _session.update(values)
     return target

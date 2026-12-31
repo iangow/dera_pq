@@ -8,7 +8,7 @@ New to the packages? [Get started](../getting-started.qmd) with a single quarter
 ## [Six questions about SEC filings](six-questions.ipynb)
 
 Answer the questions in the SEC's six Python notebooks using `dera_pq` and Polars.
-Read one table directly from the SEC, combine four ZIPs and query Parquet files.
+Read selected tables directly from the SEC, combine four quarters of filings and query local Parquet files.
 
 ## [Working with the notes](getting-dera-notes.qmd)
 

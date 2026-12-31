@@ -39,7 +39,17 @@ checkout, run `uv add /path/to/dera_pq/python` in your project.
 
 ## Set up your project {#sec-access}
 
-Choose a directory for Parquet files, a directory for the original ZIPs and a contact address for SEC requests. Put these lines in a project `.env` file to share them between R and Python. Replace the paths and contact details with your own.
+In Python, you can set up your project from a notebook or console.
+
+```python
+import dera_pq as dp
+
+dp.configure()
+```
+
+[`configure()`](python/configure.qmd) asks for any missing settings. Enter your name and email address for SEC requests. For each directory, enter a path or press Enter to accept the suggested location. Type `y` to save the new settings in `.env` in the working directory, or press Enter to use them for this session.
+
+Both R and Python can use the same `.env` file. If you prefer to create it yourself, replace the paths and contact details below with your own.
 
 ```text
 DATA_DIR=~/pq_data
@@ -74,7 +84,7 @@ import dera_pq as dp
 print(dp.doctor())
 ```
 
-To change defaults for this session, use [`configure()`](python/configure.qmd). Supply only the settings you want to change.
+In a script, pass the settings you want to change directly. This skips the prompts for missing settings.
 
 ```python
 dp.configure(

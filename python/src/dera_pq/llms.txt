@@ -6,9 +6,11 @@ and field counter (rust or python) for streaming queries and automatic
 conversion. Both check every record.
 Never print the contact or the contents of .env.
 In Python, dp.doctor() and dp.check_dera("2024q1") run offline.
-Use dp.configure(data_dir=..., raw_data_dir=..., user_agent=...) for
-session defaults and dp.reset_config() to clear them. Only save=True asks
-to update .env in the working directory. Omit it in noninteractive code.
+In notebooks, dp.configure() prompts for missing settings and offers to
+save them in the working directory's .env. Only y or yes writes the file.
+For noninteractive code, supply one or more session defaults directly with
+dp.configure(data_dir=..., raw_data_dir=..., user_agent=...). Omit save=True
+to skip confirmation. Use dp.reset_config() to clear session overrides.
 Python uses explicit arguments, session defaults, the nearest .env and
 then the process environment, in that order.
 In R, existing environment settings take precedence over .env.
