@@ -41,6 +41,7 @@ from .convert import (
     convert_dera_file,
     dera_file_metadata,
 )
+from .periods import check_dera
 
 Cache = bool | str | Path
 _COLUMNS = {
@@ -437,6 +438,7 @@ def update_dera_file(
     *,
     cache: Cache = True,
     check_revision: bool = True,
+    skip_existing: bool = False,
     archive: bool = False,
     user_agent: str | None = None,
     quiet: bool = False,
@@ -447,8 +449,9 @@ def update_dera_file(
 ) -> dict[str, Path]:
     """Convert selected tables from a full ZIP or individual SEC members.
 
-    Reconvert the requested tables even on a cache hit. Other tables
-    are left alone. With ``cache=False``, temporary files are removed on exit.
+    By default, reconvert the requested tables even on a cache hit.
+    Other tables are left alone. With ``cache=False``, temporary files
+    are removed on exit.
 
     Parameters
     ----------
@@ -470,6 +473,12 @@ def update_dera_file(
         with the expected members without a remote check. Missing or
         unusable ZIPs follow the usual download rules. A cached copy
         can be out of date.
+    skip_existing : bool
+        Reuse each requested Parquet file with a readable footer, without
+        checking its revision. If all are readable, return their paths
+        without opening a ZIP or contacting the SEC. Otherwise, convert
+        only missing or unreadable tables. ``check_revision`` controls
+        whether to check the cached ZIP used for that conversion.
     archive : bool
         Save replaced Parquet files under ``archive/`` with the old SEC ZIP
         revision in each filename. Reuse byte-identical archived copies.
@@ -493,7 +502,8 @@ def update_dera_file(
     Returns
     -------
     dict
-        Paths to the converted Parquet files keyed by table name.
+        Paths to all requested Parquet files, including reused files,
+        keyed by table name in request order.
 
     Examples
     --------
@@ -501,45 +511,56 @@ def update_dera_file(
     >>> paths = dp.update_dera_file("2024q1.zip", tables=["sub", "num"])
     >>> notes = dp.update_dera_file("2024q1_notes.zip", tables="txt_notes")
     """
-    dataset, _ = archive_info(file)
+    dataset, period = archive_info(file)
     tables = conversion_tables(dataset, tables, strategy)
     _check_source(source)
+    if not isinstance(skip_existing, bool):
+        raise TypeError("skip_existing must be a boolean")
+    if not isinstance(check_revision, bool):
+        raise TypeError("check_revision must be a boolean")
+
+    root = dera_data_dir(data_dir)
+    paths = {t: root / dataset / f"{t}_{period}.parquet" for t in tables}
+    if skip_existing:
+        tables = tuple(
+            t
+            for t in tables
+            if not check_dera(period, dataset, root, tables=t)["complete"]
+        )
+        if not tables:
+            return paths
+
+    # Both sources keep a cached ZIP locked until conversion finishes.
     if source == "sec":
-        with ExitStack() as stack:
-            hit = stack.enter_context(_cache_hit(file, cache, check_revision))
-            if hit is None:
-                paths, _ = _direct(
-                    file,
-                    dataset,
-                    data_dir,
-                    tables,
-                    strategy,
-                    cache,
-                    user_agent,
-                    max_tries,
-                    archive=archive,
-                )
-                return paths
-            path, revision = hit
-            return convert_dera_file(
+        archive_source = _cache_hit(file, cache, check_revision)
+    else:
+        archive_source = _one_zip(
+            file, cache, archive, check_revision, user_agent, quiet, max_tries
+        )
+    with archive_source as local:
+        if local is None:
+            _direct(
+                file,
+                dataset,
+                root,
+                tables,
+                strategy,
+                cache,
+                user_agent,
+                max_tries,
+                archive=archive,
+            )
+        else:
+            path, revision = local
+            convert_dera_file(
                 path,
-                data_dir,
+                root,
                 last_modified=revision,
                 strategy=strategy,
                 tables=tables,
                 archive=archive,
             )
-    with _one_zip(
-        file, cache, archive, check_revision, user_agent, quiet, max_tries
-    ) as (path, revision):
-        return convert_dera_file(
-            path,
-            data_dir,
-            last_modified=revision,
-            strategy=strategy,
-            tables=tables,
-            archive=archive,
-        )
+    return paths
 
 
 def _check_source(source):

@@ -290,3 +290,44 @@ def test_labels_cannot_merge_records(tmp_path, serve, table, field):
     assert_frame_equal(
         result, dp.read_dera_zip(path, table=table, streaming=True)
     )
+
+
+def test_skip_existing_direct_members(tmp_path, serve, monkeypatch):
+    path = make_notes(
+        tmp_path,
+        {
+            "sub_notes": [{"adsh": "a"}],
+            "num_notes": [{"value": "123"}],
+            "txt_notes": [{"value": "Text"}],
+        },
+    )
+    root = tmp_path / "local"
+    prior = dp.convert_dera_file(path, root, tables=["sub_notes", "num_notes"])
+    prior["num_notes"].write_bytes(b"unreadable")
+    replies = serve(path)
+    tables = ["txt_notes", "sub_notes", "num_notes"]
+    paths = dp.update_dera_file(
+        path.name,
+        root,
+        tables=iter(tables),
+        source="sec",
+        cache=False,
+        skip_existing=True,
+        archive=True,
+    )
+    assert list(paths) == tables
+    assert len(replies) == 3  # Directory, text and numbers only.
+    assert paths["sub_notes"] == prior["sub_notes"]
+    assert dp.dera_file_metadata(paths["sub_notes"])["last_modified"] == ""
+    report = dp.check_dera("2025_10", "dera_notes", root, tables=tables)
+    assert report["complete"]
+    archived = list((root / "dera_notes/archive").glob("*.parquet"))
+    assert len(archived) == 1 and archived[0].read_bytes() == b"unreadable"
+
+    monkeypatch.delenv("SEC_USER_AGENT")
+    for source in ("zip", "sec"):
+        reused = dp.update_dera_file(
+            path.name, root, source=source, tables=tables, skip_existing=True
+        )
+        assert reused == paths
+    assert len(replies) == 3

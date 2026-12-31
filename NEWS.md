@@ -4,6 +4,9 @@
   to enter missing settings. The package offers to save them in the
   working directory's `.env`. Supplying settings directly still skips
   the prompts unless you pass `save=True`.
+* In Python, pass `skip_existing=True` to `update_dera_file()` to build
+  only missing tables and those with unreadable Parquet footers.
+  The function returns paths for all requested tables.
 * The six SEC examples now fetch the tables they need directly from SEC
   ZIPs and reuse local Parquet files or cached ZIPs when available.
   You can download the notebook from the guide.

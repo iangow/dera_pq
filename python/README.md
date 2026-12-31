@@ -142,9 +142,24 @@ ZIP. All rows and columns of the selected tables go into Parquet. A later
 update can add missing tables without rewriting current ones. Omitting
 `tables` selects all tables in each ZIP. No update deletes unselected files.
 
-`update_dera_file()` and `convert_dera_file()` also accept `tables=` and
-always reconvert the selected tables. With `local_dera_periods()` the same
-argument limits the completeness check to the tables you need.
+By default, `update_dera_file()` and `convert_dera_file()` reconvert the
+selected tables. To fill gaps in a local repository, use `skip_existing=True`.
+
+```python
+paths = dp.update_dera_file(
+    "2024q1_notes.zip",
+    tables=["sub_notes", "num_notes"],
+    skip_existing=True,
+    source="sec",
+    check_revision=False,
+)
+```
+
+This returns both paths. If both Parquet footers are readable, it skips
+the ZIP and the SEC entirely. Otherwise, it builds only the missing or
+unreadable tables. Here `check_revision=False` lets it reuse a cached ZIP
+offline, and `source="sec"` fetches only the required members on a cache
+miss. Use `update_dera()` to check for newer revisions.
 
 ## Read a ZIP directly into Polars
 

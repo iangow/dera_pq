@@ -787,3 +787,28 @@ def test_explicit_dataset_matches_selection(sec):
         with pytest.raises(ValueError):
             dp.update_dera(**selection)
     assert not sec.requests
+
+
+@pytest.mark.parametrize("source", ["zip", "sec"])
+def test_skip_existing_with_cached_zip(sec, monkeypatch, source):
+    path = dp.download_dera_file(NAME)
+    first = dp.convert_dera_file(path, sec.output, tables="sub")
+    sec.requests.clear()
+    monkeypatch.delenv("SEC_USER_AGENT")
+    opts = {
+        "source": source,
+        "skip_existing": True,
+        "check_revision": False,
+        "archive": True,
+    }
+    paths = dp.update_dera_file(NAME, **opts)
+    assert list(paths) == list(SPECS)
+    assert paths["sub"] == first["sub"]
+    assert not (sec.output / "dera/archive").exists()
+    path.unlink()
+    assert dp.update_dera_file(NAME, **opts) == paths
+    with pytest.raises(TypeError, match="skip_existing"):
+        dp.update_dera_file(NAME, skip_existing="False")
+    with pytest.raises(ValueError, match="SEC_USER_AGENT"):
+        dp.update_dera_file(NAME, tables="sub", source=source)
+    assert not sec.requests

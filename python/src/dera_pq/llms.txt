@@ -30,6 +30,10 @@ In R, existing environment settings take precedence over .env.
 
 ## Acquire only the requested data
 
+- dp.update_dera_file("2024q1.zip", tables="sub", skip_existing=True)
+  reuses readable Parquet files without checking for revisions. It returns
+  all requested paths. Add source="sec" to fetch only needed members and
+  check_revision=False to reuse cached ZIPs offline.
 - DATA_DIR is the Parquet root (default working directory). RAW_DATA_DIR is
   the ZIP root. Statement and notes subdirectories are dera and dera_notes.
 - Preview destinations with `dera-pq update 2024q1_notes.zip --table num_notes
