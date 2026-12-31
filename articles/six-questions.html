@@ -417,10 +417,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>Use Python 3.12 or later and run the cells in order. To install or update the package, run <code>%pip install -U "dera-pq&gt;=0.1.1"</code> in a notebook cell or <code>python -m pip install -U "dera-pq&gt;=0.1.1"</code> in a terminal.</p>
 <p>The examples fetch the data as you go. The first reads directly from the SEC. The others save the tables they need as Parquet files and reuse them on subsequent runs. Allow a couple of gigabytes of free space for all six examples.</p>
 <div id="baecee4a" class="cell" data-execution_count="1">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date</span>
-<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dera_pq <span class="im">as</span> dp</span>
-<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dera_pq <span class="im">as</span> dp</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Run <code>dp.configure()</code> to fill in any missing settings. When prompted, enter your name and email address for SEC requests (<code>SEC_USER_AGENT</code>). Choose where to store Parquet files (<code>DATA_DIR</code>) and where to look for any ZIPs you’ve already downloaded (<code>RAW_DATA_DIR</code>). Press Enter to accept either suggested directory.</p>
 <p>Type <code>y</code> at the final prompt to save the new settings in <code>.env</code> in the working directory, or press Enter to use them just for this session. Keep <code>.env</code> private and out of version control.</p>
@@ -684,7 +682,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>We link Delta’s revenue figures to the descriptions in <code>dim_notes</code>. The <a href="https://www.sec.gov/files/fsnds_2.pdf#page=13">SEC’s data dictionary</a> explains how <code>iprx</code> distinguishes facts that would otherwise have the same key. We take the first value (<code>iprx == 0</code> in these files).</p>
 <div id="a5c5ab7a" class="cell" data-execution_count="14">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>dim_notes <span class="op">=</span> dp.load_dera(<span class="st">"dim_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>year_end <span class="op">=</span> date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>)</span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>year_end <span class="op">=</span> pl.date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>)</span>
 <span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a>delta <span class="op">=</span> (</span>
 <span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a>    num_notes</span>

@@ -34,8 +34,6 @@ The others save the tables they need as Parquet files and reuse them on subseque
 Allow a couple of gigabytes of free space for all six examples.
 
 ```{python}
-from datetime import date
-
 import dera_pq as dp
 import polars as pl
 ```
@@ -248,7 +246,7 @@ We take the first value (`iprx == 0` in these files).
 
 ```{python}
 dim_notes = dp.load_dera("dim_notes", "2024q1")
-year_end = date(2023, 12, 31)
+year_end = pl.date(2023, 12, 31)
 
 delta = (
     num_notes
