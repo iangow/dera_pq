@@ -1,8 +1,8 @@
 # SEC DERA data in R and Python
 
 The R package `dera.pq` and the [Python package](python/README.md)
-`dera-pq` download SEC DERA financial statements and notes. Both write
-both data sets to the same local Parquet layout. See the [documentation](https://iangow.github.io/dera_pq/)
+`dera-pq` download SEC DERA financial statements and notes. They share a local Parquet layout for
+both data sets. See the [documentation](https://iangow.github.io/dera_pq/)
 for guides and examples.
 
 ## Installation in R
@@ -21,6 +21,11 @@ installation continues with the R reader. To require or disable the native
 reader, pass `--configure-args=--enable-libarchive` or
 `--configure-args=--disable-libarchive` to `R CMD INSTALL`. For a binary
 installation, the build determines which reader is available.
+
+## Installation in Python
+
+With Python 3.12 or later, use `uv add dera-pq` or
+`python -m pip install dera-pq`. Import it as `import dera_pq as dp`.
 
 ## Project settings
 
@@ -119,8 +124,7 @@ archived files keep the SEC filename. This option is independent of
 
 The independent [Python package](python/README.md) shares the R ZIP cache
 and can resume interrupted transfers in either direction. It converts both
-statements and notes. From `python/` run
-`uv sync --locked`, then use `uv run python`. For network requests,
+statements and notes. For network requests,
 set `SEC_USER_AGENT` in `.env` or the Python environment.
 
 ```python

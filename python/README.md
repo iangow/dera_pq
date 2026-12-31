@@ -2,10 +2,19 @@
 
 Download SEC Financial Statement Data Sets and Financial Statement and
 Notes Data Sets. Convert all or selected tables to the same Parquet
-layout used by the [R package](../README.md).
+layout used by the [R package](https://github.com/iangow/dera_pq/blob/main/README.md).
 
-From the repository root, run `cd python` and `uv sync --locked`. Run the
-examples in `uv run python`, or install this directory with
+## Installation
+
+With Python 3.12 or later, install the package with `uv add dera-pq` or
+
+```sh
+python -m pip install dera-pq
+```
+
+Import the package as `import dera_pq as dp`. To work from the repository,
+run `cd python` and `uv sync --locked`. Run the examples in `uv run python`,
+or install this directory with
 `uv add /path/to/dera_pq/python` from another project.
 
 When installing from a package index, a compatible platform wheel includes
@@ -389,8 +398,8 @@ and then renamed individually. Avoid concurrent writers for one period.
   buffer a statement member or `strategy="tempfile"` to extract it to disk.
   Set `TMPDIR` to choose the scratch disk. Both alternatives use the same
   batched PyArrow writer for notes.
-* The [statement](src/dera_pq/schema.json) and
-  [notes](src/dera_pq/notes_schema.json) schemas use the positional type codes
+* The [statement](https://github.com/iangow/dera_pq/blob/main/python/src/dera_pq/schema.json) and
+  [notes](https://github.com/iangow/dera_pq/blob/main/python/src/dera_pq/notes_schema.json) schemas use the positional type codes
   from `R/config.R`. The integration test checks them against R. Both
   parsers keep identifiers as strings, map empty fields and `NA` to nulls,
   and interpret `accepted` in `America/New_York`. Unexpected headers
@@ -402,7 +411,5 @@ and then renamed individually. Avoid concurrent writers for one period.
 Run `uv run --locked pytest` in this directory. The cross-language tests
 use `Rscript`, the R dependencies in `../DESCRIPTION` and `jsonlite`.
 The HTTP tests use a local server. R integration checks skip when
-`Rscript` is unavailable. The [joint documentation build](../scripts/README.md)
+`Rscript` is unavailable. The [joint documentation build](https://github.com/iangow/dera_pq/blob/main/scripts/README.md)
 uses the separate `docs` group in its own virtual environment.
-
-See the [full-table benchmark and reproduction commands](benchmarks/REPORT.md).
