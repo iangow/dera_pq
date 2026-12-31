@@ -87,7 +87,7 @@ dp.configure()
 
 In [its first notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/1_Read_And_Analyze_Submissions.ipynb), the SEC counts filings by form.
 The `sub` table in the Financial Statement Data Sets contains one row per filing.
-With `scan_dera_sec()`, we can read just this table.
+With `scan_dera_sec()`, we can read just this table, downloading **551 KiB**.
 
 `sub` is a Polars LazyFrame.
 We call `.collect()` inside the `with` block so the ZIP is still open when Polars reads the data.

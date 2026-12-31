@@ -444,7 +444,7 @@ Already have DERA ZIP files?
 </section>
 <section id="forms" class="level2">
 <h2 class="anchored" data-anchor-id="forms">1. Which forms were filed most often?</h2>
-<p>In <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/1_Read_And_Analyze_Submissions.ipynb">its first notebook</a>, the SEC counts filings by form. The <code>sub</code> table in the Financial Statement Data Sets contains one row per filing. With <code>scan_dera_sec()</code>, we can read just this table.</p>
+<p>In <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/1_Read_And_Analyze_Submissions.ipynb">its first notebook</a>, the SEC counts filings by form. The <code>sub</code> table in the Financial Statement Data Sets contains one row per filing. With <code>scan_dera_sec()</code>, we can read just this table, downloading <strong>551 KiB</strong>.</p>
 <p><code>sub</code> is a Polars LazyFrame. We call <code>.collect()</code> inside the <code>with</code> block so the ZIP is still open when Polars reads the data. We can then work with <code>filings_q1</code> locally.</p>
 <div id="875ec395" class="cell" data-execution_count="4">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> dp.scan_dera_sec(<span class="st">"2022q1.zip"</span>, table<span class="op">=</span><span class="st">"sub"</span>) <span class="im">as</span> sub:</span>
