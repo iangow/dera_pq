@@ -85,7 +85,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-d3ac5a9d112e3a83dedac664f37999d9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b22f9d7cccf11930d580432c6a9cf836.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-dark-e15efc2af46f3ae558d77b1ea57cf595.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="../site_libs/bootstrap/bootstrap-d3ac5a9d112e3a83dedac664f37999d9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
@@ -403,16 +403,17 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 
 
 <p><span id="dera_pq.configure"></span></p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>configure(data_dir<span class="op">=</span><span class="va">None</span>, raw_data_dir<span class="op">=</span><span class="va">None</span>, user_agent<span class="op">=</span><span class="va">None</span>, save<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a>configure(data_dir<span class="op">=</span><span class="va">None</span>, raw_data_dir<span class="op">=</span><span class="va">None</span>, user_agent<span class="op">=</span><span class="va">None</span>, save<span class="op">=</span><span class="va">None</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <p>Set defaults for this Python session and optionally save them.</p>
-<p>Explicit function arguments take priority over these defaults, followed by the nearest <code>.env</code> and then the process environment. Omitted settings stay unchanged. This function leaves <code>os.environ</code> alone.</p>
+<p>Call <code>configure()</code> without arguments in a notebook or Python console to enter missing settings. The SEC contact is hidden as you type. Press Enter to accept the suggested directory for either type of file. If everything is configured, the call does nothing.</p>
+<p>For scripts, supply one or more settings directly. Omitted settings stay unchanged. Explicit function arguments take priority over session defaults, followed by the nearest <code>.env</code> and the process environment. This function leaves <code>os.environ</code> alone.</p>
 <section id="parameters" class="level2 doc-section doc-section-parameters">
 <h2 class="doc-section doc-section-parameters anchored" data-anchor-id="parameters">Parameters</h2>
 <table class="caption-top table">
 <colgroup>
-<col style="width: 6%">
 <col style="width: 5%">
-<col style="width: 83%">
+<col style="width: 5%">
+<col style="width: 85%">
 <col style="width: 4%">
 </colgroup>
 <thead>
@@ -445,8 +446,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tr class="even">
 <td>save</td>
 <td>bool</td>
-<td>Ask before writing only the supplied keys to <code>.env</code> in the working directory. A blank response or unavailable input keeps the settings in this session only. Keep this file out of Git.</td>
-<td><code>False</code></td>
+<td>Offer to save the new settings to <code>.env</code> in the working directory. Defaults to True for interactive setup and False when settings are supplied directly. Only <code>y</code> or <code>yes</code> writes the file. Keep this file out of Git.</td>
+<td><code>None</code></td>
 </tr>
 </tbody>
 </table>

@@ -1,0 +1,414 @@
+---
+title: Six questions about SEC filings
+subtitle: The SEC’s Python examples, revisited with `dera_pq` and Polars
+toc-depth: 2
+execute:
+  enabled: true
+jupyter: python3
+format:
+  html:
+    toc: true
+    code-copy: true
+    theme: cosmo
+---
+
+
+The U.S. Securities and Exchange Commission (SEC) has published [six Python notebooks](https://github.com/sec-gov/python-for-dera-financial-datasets) showing how to work with the XBRL data it compiles from company filings.
+I've adapted those examples to use my Python package, `dera_pq`, and Polars.
+Each example covers the same companies and reporting periods as the SEC's original so you can compare the results directly.
+
+Suppose you want to know how many 10-Ks companies filed in the first quarter of 2022.
+The SEC distributes that quarter's data in a 99 MiB ZIP file.
+With `dera_pq`, we can read just the table of filings.
+That cuts the download to 551 KiB.
+
+## Running the examples {#local-data}
+
+
+Use Python 3.12 or later and run the cells in order.
+To install or update the package, run `%pip install -U "dera-pq>=0.1.1"` in a notebook cell or `python -m pip install -U "dera-pq>=0.1.1"` in a terminal.
+
+The examples fetch the data as you go.
+The first reads directly from the SEC.
+The others save the tables they need as Parquet files and reuse them on subsequent runs.
+Allow a couple of gigabytes of free space for all six examples.
+
+```{python}
+from datetime import date
+
+import dera_pq as dp
+import polars as pl
+```
+
+```{python}
+#| include: false
+pl.Config.set_tbl_hide_dataframe_shape(True)
+pl.Config.set_tbl_hide_column_data_types(True)
+pl.Config.set_fmt_str_lengths(36)
+_ = pl.Config.set_thousands_separator(",")
+```
+
+Run `dp.configure()` to fill in any missing settings.
+When prompted, enter your name and email address for SEC requests (`SEC_USER_AGENT`).
+Choose where to store Parquet files (`DATA_DIR`) and where to look for any ZIPs you've already downloaded (`RAW_DATA_DIR`).
+Press Enter to accept either suggested directory.
+
+Type `y` at the final prompt to save the new settings in `.env` in the working directory, or press Enter to use them just for this session.
+Keep `.env` private and out of version control.
+
+To render the Quarto document, first run the setup cells interactively in the project directory and save your settings so Quarto can run without prompting.
+
+```{python}
+dp.configure()
+```
+
+## 1. Which forms were filed most often? {#forms}
+
+In [its first notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/1_Read_And_Analyze_Submissions.ipynb), the SEC counts filings by form.
+The `sub` table in the Financial Statement Data Sets contains one row per filing.
+With `scan_dera_sec()`, we can read just this table.
+
+We call `.collect()` inside the `with` block.
+The optional `on_complete` argument lets us see how much data we downloaded.
+
+```{python}
+request = {}
+with dp.scan_dera_sec(
+    "2022q1.zip", table="sub", on_complete=request.update
+) as sub:
+    filings_q1 = sub.select("adsh", "cik", "form", "filed").collect()
+
+print(f"{filings_q1.height:,} filings")
+```
+
+Of these filings, how many were 10-Ks?
+
+```{python}
+forms = (
+    filings_q1
+    .group_by("form")
+    .len(name="filings")
+    .sort("filings", descending=True)
+)
+
+forms.head(5)
+```
+
+The SEC served the ZIP directory and the compressed filing table in two requests.
+We can compare the number of bytes received with the size of the ZIP file.
+
+```{python}
+received = request["received"]
+size = request["size"]
+
+print(
+    f"{received / 1024:,.0f} KiB of {size / 1024**2:.1f} MiB "
+    f"({1 - received / size:.2%} fewer bytes) in {request['elapsed']:.2f} s"
+)
+```
+
+The elapsed time depends on the connection.
+
+## 2. Which months were busiest? {#months}
+
+The [second SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/2_Read_Multiple_Data_Sets.ipynb) combines four quarters of filings.
+We already have the first quarter's filings in `filings_q1`.
+Reading just the `sub` table for each of the other three quarters adds about 1.7 MiB to our download.
+
+For the remaining examples we'll use `update_dera_file()` to build Parquet files.
+With `skip_existing=True`, it skips any table that already has a readable Parquet footer.
+We can set the options once and pass them to each call with `**options`.
+
+```{python}
+options = dict(
+    skip_existing=True,
+    source="sec",
+    check_revision=False,
+    archive=True,
+)
+```
+
+For missing or unreadable tables, we use a cached ZIP if available, without checking for a newer revision (`check_revision=False`).
+Otherwise, `source="sec"` fetches just the parts of the ZIP we need.
+The `archive=True` option keeps a copy of any file we replace.
+
+`load_dera()` opens each Parquet file as a Polars LazyFrame.
+We select the same columns as in `filings_q1`, collect the results and stack the four data frames with `pl.concat()`.
+
+```{python}
+quarters = [filings_q1]
+for period in ["2022q2", "2022q3", "2022q4"]:
+    dp.update_dera_file(f"{period}.zip", tables="sub", **options)
+    sub = dp.load_dera("sub", period)
+    quarters.append(sub.select(filings_q1.columns).collect())
+
+filings = pl.concat(quarters)
+print(f"{filings.height:,} filings")
+```
+
+The package has already converted `filed` to a date, so we can get the month directly.
+Which three months had the most filings?
+
+```{python}
+monthly = (
+    filings
+    .group_by(month=pl.col("filed").dt.strftime("%B"))
+    .len(name="filings")
+    .sort("filings", descending=True)
+)
+
+monthly.head(3)
+```
+
+## 3. How did airline revenue and taxes change? {#airlines}
+
+The [third SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/3_Find_Numeric_Facts.ipynb) compares American and United.
+Both airlines filed their 2021 annual reports in the first quarter of 2022.
+These reports also give us figures for 2019 and 2020.
+
+In `filings_q1`, we can use each company's identifier (`cik`) to find the accession number (`adsh`) of its 10-K.
+The only new table we need is `num`, which contains the numeric facts.
+
+```{python}
+dp.update_dera_file("2022q1.zip", tables="num", **options)
+num = dp.load_dera("num", "2022q1")
+
+reports = (
+    filings_q1.lazy()
+    .filter(pl.col("form") == "10-K", pl.col("cik").is_in([6201, 100517]))
+    .select("adsh")
+)
+```
+
+Each filing includes figures for more than one entity.
+We use a semi join to keep facts from the two filings and `coreg` to pick out the operating airlines.
+We want annual amounts (`qtrs == 4`) in U.S. dollars.
+
+```{python}
+revenue = "RevenueFromContractWithCustomerExcludingAssessedTax"
+tax = "IncomeTaxExpenseBenefit"
+airlines = {"AmericanAirlinesInc": "American", "UnitedAirLinesInc": "United"}
+
+annual = (
+    num
+    .join(reports, on="adsh", how="semi")
+    .filter(
+        pl.col("coreg").is_in(list(airlines)),
+        pl.col("tag").is_in([revenue, tax]),
+        pl.col("qtrs") == 4,
+        pl.col("uom") == "USD",
+    )
+    .select(
+        airline=pl.col("coreg").replace(airlines),
+        year=pl.col("ddate").dt.year(),
+        tag=pl.col("tag").replace({revenue: "revenue", tax: "tax"}),
+        millions=(pl.col("value") / 1e6).cast(pl.Int64),
+    )
+    .collect()
+)
+```
+
+We can put revenue and tax expense side by side using `.pivot()`.
+With one fact per airline, year and tag, we don't need an aggregation function.
+
+```{python}
+(
+    annual
+    .pivot(on="tag", index=["airline", "year"], values="millions")
+    .select("airline", "year", "revenue", "tax")
+    .sort("airline", "year")
+    .with_columns(pl.col("year").cast(pl.String))
+)
+```
+
+Both airlines reported a tax benefit in 2020 and 2021.
+
+## 4. Where did Delta earn its revenue? {#delta}
+
+In the [fourth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/4_Find_Dimensional_Facts.ipynb) we see how a company can report the same measure along several *dimensions*.
+For example, Delta breaks down revenue by product and by destination.
+Adding all the rows would count the same revenue several times.
+
+For questions 4–6 we use the Financial Statement and Notes Data Set for the first quarter of 2024.
+We'll start with the filings, numeric facts and dimensions.
+The text of the notes can wait until question 5.
+
+```{python}
+notes = "2024q1_notes.zip"
+tables = ["sub_notes", "num_notes", "dim_notes"]
+paths = dp.update_dera_file(notes, tables=tables, **options)
+```
+
+We'll need to find the 10-Ks filed by Delta, Marriott and Amazon.
+We can use the same function for all three.
+
+```{python}
+sub_notes = dp.load_dera("sub_notes", "2024q1")
+num_notes = dp.load_dera("num_notes", "2024q1")
+
+
+def get_10k(cik):
+    return (
+        sub_notes
+        .filter(pl.col("cik") == cik, pl.col("form") == "10-K")
+        .select("adsh")
+    )
+```
+
+We link Delta's revenue figures to the descriptions in `dim_notes`.
+The [SEC's data dictionary](https://www.sec.gov/files/fsnds_2.pdf#page=13) explains how `iprx` distinguishes facts that would otherwise have the same key.
+We take the first value (`iprx == 0` in these files).
+
+```{python}
+dim_notes = dp.load_dera("dim_notes", "2024q1")
+year_end = date(2023, 12, 31)
+
+delta = (
+    num_notes
+    .join(get_10k(27904), on="adsh", how="semi")
+    .filter(
+        pl.col("tag") == revenue,
+        pl.col("ddate") == year_end,
+        pl.col("qtrs") == 4,
+        pl.col("uom") == "USD",
+        pl.col("iprx") == 0,
+    )
+    .join(dim_notes, left_on="dimh", right_on="dimhash")
+    .select("dimn", "segments", "value")
+    .collect()
+)
+
+delta.height
+```
+
+Of these facts, we want those with just one dimension (`dimn == 1`) that give revenue by destination.
+We show the amounts in millions of dollars.
+
+```{python}
+destinations = (
+    delta
+    .filter(
+        pl.col("dimn") == 1,
+        pl.col("segments").str.starts_with("AirlineDestinations="),
+    )
+    .select(
+        region=pl.col("segments")
+        .str.strip_prefix("AirlineDestinations=")
+        .str.strip_suffix("Destination;")
+        .str.replace("LatinAmerica", "Latin America"),
+        millions=(pl.col("value") / 1e6).cast(pl.Int64),
+    )
+    .sort("millions", descending=True)
+)
+
+destinations
+```
+
+Do these four amounts add up to the total Delta reported?
+The total is the fact with no dimensions.
+
+```{python}
+total = delta.filter(pl.col("dimn") == 0)["value"].item()
+
+print(f"Sum of regions  {destinations['millions'].sum():>8,}")
+print(f"Reported total  {total / 1e6:>8,.0f}")
+```
+
+## 5. Where does Marriott discuss revenue? {#marriott}
+
+A single text fact can contain an entire note.
+Following the [fifth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb), we retrieve Marriott's summary of significant accounting policies.
+We use `.item()` because we expect just one cell.
+
+```{python}
+dp.update_dera_file(notes, tables="txt_notes", **options)
+txt_notes = dp.load_dera("txt_notes", "2024q1")
+
+policy = (
+    txt_notes
+    .join(get_10k(1048286), on="adsh", how="semi")
+    .filter(pl.col("tag") == "SignificantAccountingPoliciesTextBlock")
+    .select("value")
+    .collect()
+    .item()
+)
+
+print(f"{len(policy):,} characters, {policy.lower().count('revenue')} matches")
+```
+
+We can search the full note and display just the heading where Marriott first mentions revenue.
+
+```{python}
+start = policy.lower().index("revenue")
+
+print(policy[start:].split(" : ", 1)[0])
+```
+
+Retrieving the same text took **15 ms** with Polars on Parquet and **6.81 s** with pandas reading the extracted text in 100,000-row chunks.
+These are medians of three local queries on one Mac, excluding file preparation.
+
+## 6. Which measures did Amazon define? {#amazon}
+
+The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb) looks at tags that Amazon added to the standard taxonomy.
+We start with the tags for monetary amounts, excluding headings.
+
+```{python}
+dp.update_dera_file(notes, tables="tag_notes", **options)
+tag_notes = dp.load_dera("tag_notes", "2024q1")
+
+custom = (
+    tag_notes
+    .filter(
+        pl.col("custom"),
+        ~pl.col("abstract"),
+        pl.col("datatype") == "monetary",
+    )
+    .select("version", "tag")
+)
+```
+
+For a custom tag, `version` is the accession number of the filing in which the company defined the tag.
+We join on both `version` and `tag` and keep facts without dimensions.
+How many distinct tags do we find?
+
+```{python}
+amazon = (
+    num_notes
+    .join(get_10k(1018724), on="adsh", how="semi")
+    .filter(
+        pl.col("version") == pl.col("adsh"),
+        pl.col("ddate") == year_end,
+        pl.col("dimn") == 0,
+    )
+    .join(custom, on=["version", "tag"], how="semi")
+    .select("tag", "qtrs", "uom", "iprx", "value")
+    .collect()
+)
+
+amazon["tag"].n_unique()
+```
+
+Some of these measures are balances at year-end.
+Others cover a period.
+Here are three annual amounts in millions of dollars.
+
+```{python}
+measures = [
+    "FulfillmentExpense",
+    "FinanceLeaseCost",
+    "InterestPaidOnLongTermDebt",
+]
+
+(
+    amazon
+    .filter(
+        pl.col("tag").is_in(measures),
+        pl.col("qtrs") == 4,
+        pl.col("uom") == "USD",
+        pl.col("iprx") == 0,
+    )
+    .select("tag", millions=(pl.col("value") / 1e6).cast(pl.Int64))
+    .sort("millions", descending=True)
+)
+```
+

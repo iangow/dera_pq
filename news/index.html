@@ -50,7 +50,7 @@ ul.task-list li input[type="checkbox"] {
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-d3ac5a9d112e3a83dedac664f37999d9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b22f9d7cccf11930d580432c6a9cf836.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-dark-e15efc2af46f3ae558d77b1ea57cf595.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="../site_libs/bootstrap/bootstrap-d3ac5a9d112e3a83dedac664f37999d9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
@@ -337,7 +337,8 @@ ul.task-list li input[type="checkbox"] {
     <h2 id="toc-title">On this page</h2>
    
   <ul>
-  <li><a href="#dera.pq-and-dera-pq-0.1.0-unreleased" id="toc-dera.pq-and-dera-pq-0.1.0-unreleased" class="nav-link active" data-scroll-target="#dera.pq-and-dera-pq-0.1.0-unreleased">dera.pq and dera-pq 0.1.0 (unreleased)</a>
+  <li><a href="#dera.pq-and-dera-pq-0.1.1-2026-12-31" id="toc-dera.pq-and-dera-pq-0.1.1-2026-12-31" class="nav-link active" data-scroll-target="#dera.pq-and-dera-pq-0.1.1-2026-12-31">dera.pq and dera-pq 0.1.1 (2026-12-31)</a></li>
+  <li><a href="#dera.pq-and-dera-pq-0.1.0-2026-12-31" id="toc-dera.pq-and-dera-pq-0.1.0-2026-12-31" class="nav-link" data-scroll-target="#dera.pq-and-dera-pq-0.1.0-2026-12-31">dera.pq and dera-pq 0.1.0 (2026-12-31)</a>
   <ul class="collapse">
   <li><a href="#reading-and-configuring-data" id="toc-reading-and-configuring-data" class="nav-link" data-scroll-target="#reading-and-configuring-data">Reading and configuring data</a></li>
   <li><a href="#r-downloads" id="toc-r-downloads" class="nav-link" data-scroll-target="#r-downloads">R downloads</a></li>
@@ -377,8 +378,17 @@ ul.task-list li input[type="checkbox"] {
 </header>
 
 
-<section id="dera.pq-and-dera-pq-0.1.0-unreleased" class="level2">
-<h2 class="anchored" data-anchor-id="dera.pq-and-dera-pq-0.1.0-unreleased">dera.pq and dera-pq 0.1.0 (unreleased)</h2>
+<section id="dera.pq-and-dera-pq-0.1.1-2026-12-31" class="level2">
+<h2 class="anchored" data-anchor-id="dera.pq-and-dera-pq-0.1.1-2026-12-31">dera.pq and dera-pq 0.1.1 (2026-12-31)</h2>
+<ul>
+<li>In a Python notebook or console, call <code>configure()</code> without arguments to enter missing settings. The package offers to save them in the working directory’s <code>.env</code>. Supplying settings directly still skips the prompts unless you pass <code>save=True</code>.</li>
+<li>In Python, pass <code>skip_existing=True</code> to <code>update_dera_file()</code> to build only missing tables and those with unreadable Parquet footers. The function returns paths for all requested tables.</li>
+<li>The six SEC examples now fetch the tables they need directly from SEC ZIPs and reuse local Parquet files or cached ZIPs when available. You can download the notebook from the guide.</li>
+<li>Build Python source distributions in POSIX pax format.</li>
+</ul>
+</section>
+<section id="dera.pq-and-dera-pq-0.1.0-2026-12-31" class="level2">
+<h2 class="anchored" data-anchor-id="dera.pq-and-dera-pq-0.1.0-2026-12-31">dera.pq and dera-pq 0.1.0 (2026-12-31)</h2>
 <section id="reading-and-configuring-data" class="level3">
 <h3 class="anchored" data-anchor-id="reading-and-configuring-data">Reading and configuring data</h3>
 <ul>

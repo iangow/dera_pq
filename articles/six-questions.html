@@ -85,7 +85,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <script src="../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
 <link href="../site_libs/bootstrap/bootstrap-d3ac5a9d112e3a83dedac664f37999d9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
-<link href="../site_libs/bootstrap/bootstrap-dark-b22f9d7cccf11930d580432c6a9cf836.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="../site_libs/bootstrap/bootstrap-dark-e15efc2af46f3ae558d77b1ea57cf595.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
 <link href="../site_libs/bootstrap/bootstrap-d3ac5a9d112e3a83dedac664f37999d9.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "navbar",
@@ -375,7 +375,8 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
     <h2 id="toc-title">On this page</h2>
    
   <ul class="collapse">
-  <li><a href="#forms" id="toc-forms" class="nav-link active" data-scroll-target="#forms">1. Which forms were filed most often?</a></li>
+  <li><a href="#local-data" id="toc-local-data" class="nav-link active" data-scroll-target="#local-data">Running the examples</a></li>
+  <li><a href="#forms" id="toc-forms" class="nav-link" data-scroll-target="#forms">1. Which forms were filed most often?</a></li>
   <li><a href="#months" id="toc-months" class="nav-link" data-scroll-target="#months">2. Which months were busiest?</a></li>
   <li><a href="#airlines" id="toc-airlines" class="nav-link" data-scroll-target="#airlines">3. How did airline revenue and taxes change?</a></li>
   <li><a href="#delta" id="toc-delta" class="nav-link" data-scroll-target="#delta">4. Where did Delta earn its revenue?</a></li>
@@ -391,7 +392,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <header id="title-block-header" class="quarto-title-block default">
 <div class="quarto-title">
 <h1 class="title">Six questions about SEC filings</h1>
-<p class="subtitle lead">Using <code>dera_pq</code> with the SEC, local ZIPs and Parquet</p>
+<p class="subtitle lead">The SEC’s Python examples, revisited with <code>dera_pq</code> and Polars</p>
 </div>
 
 
@@ -408,42 +409,53 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </header>
 
 
-<p>How many 10-Ks appear in the SEC’s data for the first quarter of 2022? The ZIP file is almost 100 MiB, but we can answer the question by downloading just over half a MiB.</p>
-<p>The U.S. Securities and Exchange Commission (SEC) published <a href="https://github.com/sec-gov/python-for-dera-financial-datasets">six Python notebooks on working with its XBRL data</a>. Below we answer the same main questions in the same order, using the same companies and periods. Each example links to the corresponding SEC notebook.</p>
-<p>The SEC examples use pandas to read extracted text files. We use <code>dera_pq</code> and Polars to read a table directly from the SEC, combine tables from local ZIP files and query a Parquet repository. Run the examples in order. We display a few rows of each result and keep the rest available for further analysis.</p>
+<p>The U.S. Securities and Exchange Commission (SEC) has published <a href="https://github.com/sec-gov/python-for-dera-financial-datasets">six Python notebooks</a> showing how to work with the XBRL data it compiles from company filings. I’ve adapted those examples to use my Python package, <code>dera_pq</code>, and Polars. Each example covers the same companies and reporting periods as the SEC’s original so you can compare the results directly.</p>
+<p>Suppose you want to know how many 10-Ks companies filed in the first quarter of 2022. The SEC distributes that quarter’s data in a 99 MiB ZIP file. With <code>dera_pq</code>, we can read just the table of filings. That cuts the download to 551 KiB.</p>
+<section id="local-data" class="level2">
+<h2 class="anchored" data-anchor-id="local-data">Running the examples</h2>
+<p>Download the <a href="six-questions.ipynb?download=1" download="">Jupyter notebook (.ipynb)</a> or the <a href="six-questions.qmd?download=1" download="">Quarto document (.qmd)</a> for Positron.</p>
+<p>Use Python 3.12 or later and run the cells in order. To install or update the package, run <code>%pip install -U "dera-pq&gt;=0.1.1"</code> in a notebook cell or <code>python -m pip install -U "dera-pq&gt;=0.1.1"</code> in a terminal.</p>
+<p>The examples fetch the data as you go. The first reads directly from the SEC. The others save the tables they need as Parquet files and reuse them on subsequent runs. Allow a couple of gigabytes of free space for all six examples.</p>
 <div id="baecee4a" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> date</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dera_pq <span class="im">as</span> dp</span>
 <span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> polars <span class="im">as</span> pl</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
+<p>Run <code>dp.configure()</code> to fill in any missing settings. When prompted, enter your name and email address for SEC requests (<code>SEC_USER_AGENT</code>). Choose where to store Parquet files (<code>DATA_DIR</code>) and where to look for any ZIPs you’ve already downloaded (<code>RAW_DATA_DIR</code>). Press Enter to accept either suggested directory.</p>
+<p>Type <code>y</code> at the final prompt to save the new settings in <code>.env</code> in the working directory, or press Enter to use them just for this session. Keep <code>.env</code> private and out of version control.</p>
+<p>To render the Quarto document, first run the setup cells interactively in the project directory and save your settings so Quarto can run without prompting.</p>
+<div id="configure" class="cell" data-execution_count="3">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>dp.configure()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+</section>
 <section id="forms" class="level2">
 <h2 class="anchored" data-anchor-id="forms">1. Which forms were filed most often?</h2>
-<p>In <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/1_Read_And_Analyze_Submissions.ipynb">its first notebook</a>, the SEC counts filings by form. The <code>sub</code> table in the Financial Statement Data Sets contains one row per filing. We can use <code>scan_dera_sec()</code> to get just this table.</p>
-<p>Set <code>SEC_USER_AGENT</code> to your name and email address in a private project <code>.env</code> file before running the next chunk. We call <code>.collect()</code> inside the <code>with</code> block. The optional <code>on_complete</code> argument lets us see how much data we downloaded.</p>
-<div id="875ec395" class="cell" data-execution_count="3">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>request <span class="op">=</span> {}</span>
-<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> dp.scan_dera_sec(</span>
-<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2022q1.zip"</span>, table<span class="op">=</span><span class="st">"sub"</span>, on_complete<span class="op">=</span>request.update</span>
-<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a>) <span class="im">as</span> sub:</span>
-<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a>    filings_q1 <span class="op">=</span> sub.select(<span class="st">"adsh"</span>, <span class="st">"form"</span>, <span class="st">"filed"</span>).collect()</span>
-<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>filings_q1<span class="sc">.</span>height<span class="sc">:,}</span><span class="ss"> filings"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>In <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/1_Read_And_Analyze_Submissions.ipynb">its first notebook</a>, the SEC counts filings by form. The <code>sub</code> table in the Financial Statement Data Sets contains one row per filing. With <code>scan_dera_sec()</code>, we can read just this table.</p>
+<p>We call <code>.collect()</code> inside the <code>with</code> block. The optional <code>on_complete</code> argument lets us see how much data we downloaded.</p>
+<div id="875ec395" class="cell" data-execution_count="4">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a>request <span class="op">=</span> {}</span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="cf">with</span> dp.scan_dera_sec(</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2022q1.zip"</span>, table<span class="op">=</span><span class="st">"sub"</span>, on_complete<span class="op">=</span>request.update</span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>) <span class="im">as</span> sub:</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    filings_q1 <span class="op">=</span> sub.select(<span class="st">"adsh"</span>, <span class="st">"cik"</span>, <span class="st">"form"</span>, <span class="st">"filed"</span>).collect()</span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>filings_q1<span class="sc">.</span>height<span class="sc">:,}</span><span class="ss"> filings"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>7,237 filings</code></pre>
 </div>
 </div>
 <p>Of these filings, how many were 10-Ks?</p>
-<div id="42f58286" class="cell" data-execution_count="4">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a>forms <span class="op">=</span> (</span>
-<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    filings_q1</span>
-<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a>    .group_by(<span class="st">"form"</span>)</span>
-<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">len</span>(name<span class="op">=</span><span class="st">"filings"</span>)</span>
-<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"filings"</span>, descending<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>forms.head(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="4">
+<div id="42f58286" class="cell" data-execution_count="5">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>forms <span class="op">=</span> (</span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    filings_q1</span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    .group_by(<span class="st">"form"</span>)</span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">len</span>(name<span class="op">=</span><span class="st">"filings"</span>)</span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"filings"</span>, descending<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>forms.head(<span class="dv">5</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="5">
 <div>
 
 <table class="dataframe caption-top table table-sm table-striped small" data-border="1">
@@ -480,62 +492,49 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>The SEC served the ZIP directory and the compressed filing table in two requests. We can compare the number of bytes received with the size of the ZIP file.</p>
-<div id="5d276024" class="cell" data-execution_count="5">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>received <span class="op">=</span> request[<span class="st">"received"</span>]</span>
-<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>size <span class="op">=</span> request[<span class="st">"size"</span>]</span>
-<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(</span>
-<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"</span><span class="sc">{</span>received <span class="op">/</span> <span class="dv">1024</span><span class="sc">:,.0f}</span><span class="ss"> KiB of </span><span class="sc">{</span>size <span class="op">/</span> <span class="dv">1024</span><span class="op">**</span><span class="dv">2</span><span class="sc">:.1f}</span><span class="ss"> MiB "</span></span>
-<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"(</span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> received <span class="op">/</span> size<span class="sc">:.2%}</span><span class="ss"> fewer bytes) in </span><span class="sc">{</span>request[<span class="st">'elapsed'</span>]<span class="sc">:.2f}</span><span class="ss"> s"</span></span>
-<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="5d276024" class="cell" data-execution_count="6">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a>received <span class="op">=</span> request[<span class="st">"received"</span>]</span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>size <span class="op">=</span> request[<span class="st">"size"</span>]</span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"</span><span class="sc">{</span>received <span class="op">/</span> <span class="dv">1024</span><span class="sc">:,.0f}</span><span class="ss"> KiB of </span><span class="sc">{</span>size <span class="op">/</span> <span class="dv">1024</span><span class="op">**</span><span class="dv">2</span><span class="sc">:.1f}</span><span class="ss"> MiB "</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>    <span class="ss">f"(</span><span class="sc">{</span><span class="dv">1</span> <span class="op">-</span> received <span class="op">/</span> size<span class="sc">:.2%}</span><span class="ss"> fewer bytes) in </span><span class="sc">{</span>request[<span class="st">'elapsed'</span>]<span class="sc">:.2f}</span><span class="ss"> s"</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>551 KiB of 98.9 MiB (99.46% fewer bytes) in 1.43 s</code></pre>
 </div>
 </div>
-<p>The elapsed time depends on the connection. We can run the remaining examples offline once we have the local files.</p>
+<p>The elapsed time depends on the connection.</p>
 </section>
 <section id="months" class="level2">
 <h2 class="anchored" data-anchor-id="months">2. Which months were busiest?</h2>
-<p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/2_Read_Multiple_Data_Sets.ipynb">second SEC notebook</a> combines four quarters of filings. Suppose we already have the ZIP files in our local cache.</p>
-<div id="local-data" class="callout callout-style-default callout-note callout-titled">
-<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
-<div class="callout-icon-container">
-<i class="callout-icon"></i>
+<p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/2_Read_Multiple_Data_Sets.ipynb">second SEC notebook</a> combines four quarters of filings. We already have the first quarter’s filings in <code>filings_q1</code>. Reading just the <code>sub</code> table for each of the other three quarters adds about 1.7 MiB to our download.</p>
+<p>For the remaining examples we’ll use <code>update_dera_file()</code> to build Parquet files. With <code>skip_existing=True</code>, it skips any table that already has a readable Parquet footer. We can set the options once and pass them to each call with <code>**options</code>.</p>
+<div id="update-options" class="cell" data-execution_count="7">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>options <span class="op">=</span> <span class="bu">dict</span>(</span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>    skip_existing<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    source<span class="op">=</span><span class="st">"sec"</span>,</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    check_revision<span class="op">=</span><span class="va">False</span>,</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>    archive<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div class="callout-title-container flex-fill">
-<span class="screen-reader-only">Note</span>Preparing the local data for questions 2–6
-</div>
-<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
-</div>
-<div id="callout-1" class="callout-1-contents callout-collapse collapse">
-<div class="callout-body-container callout-body">
-<p>Set <code>RAW_DATA_DIR</code> to the root of your ZIP cache and <code>DATA_DIR</code> to the root of your Parquet repository in <code>.env</code>. Use empty project directories if you want to try this separately. If you already have the files, skip the setup below.</p>
-<p>For question 2, download the four ZIPs once.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> q <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">5</span>):</span>
-<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a>    dp.download_dera_file(<span class="ss">f"2022q</span><span class="sc">{</span>q<span class="sc">}</span><span class="ss">.zip"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<p>For questions 3–6, build just the tables we need. The first call can reuse the 2022 Q1 ZIP. The second gets the Financial Statement and Notes Data Set for 2024 Q1.</p>
-<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(<span class="st">"2022q1.zip"</span>, tables<span class="op">=</span>[<span class="st">"sub"</span>, <span class="st">"num"</span>])</span>
-<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
-<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>,</span>
-<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a>    tables<span class="op">=</span>[<span class="st">"sub_notes"</span>, <span class="st">"num_notes"</span>, <span class="st">"dim_notes"</span>, <span class="st">"txt_notes"</span>, <span class="st">"tag_notes"</span>],</span>
-<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-</div>
-</div>
-<p>We can read the <code>sub</code> table from each ZIP file using <code>read_dera_zip()</code>. We use <code>pl.concat()</code> to stack the four data frames.</p>
-<div id="5740551e" class="cell" data-execution_count="6">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>filings <span class="op">=</span> pl.concat([</span>
-<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a>    dp.read_dera_zip(<span class="ss">f"2022q</span><span class="sc">{</span>q<span class="sc">}</span><span class="ss">.zip"</span>, table<span class="op">=</span><span class="st">"sub"</span>)</span>
-<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> q <span class="kw">in</span> <span class="bu">range</span>(<span class="dv">1</span>, <span class="dv">5</span>)</span>
-<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>])</span>
-<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>filings<span class="sc">.</span>height<span class="sc">:,}</span><span class="ss"> filings"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For missing or unreadable tables, we use a cached ZIP if available, without checking for a newer revision (<code>check_revision=False</code>). Otherwise, <code>source="sec"</code> fetches just the parts of the ZIP we need. The <code>archive=True</code> option keeps a copy of any file we replace.</p>
+<p><code>load_dera()</code> opens each Parquet file as a Polars LazyFrame. We select the same columns as in <code>filings_q1</code>, collect the results and stack the four data frames with <code>pl.concat()</code>.</p>
+<div id="5740551e" class="cell" data-execution_count="8">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>quarters <span class="op">=</span> [filings_q1]</span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> period <span class="kw">in</span> [<span class="st">"2022q2"</span>, <span class="st">"2022q3"</span>, <span class="st">"2022q4"</span>]:</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a>    dp.update_dera_file(<span class="ss">f"</span><span class="sc">{</span>period<span class="sc">}</span><span class="ss">.zip"</span>, tables<span class="op">=</span><span class="st">"sub"</span>, <span class="op">**</span>options)</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>    sub <span class="op">=</span> dp.load_dera(<span class="st">"sub"</span>, period)</span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>    quarters.append(sub.select(filings_q1.columns).collect())</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>filings <span class="op">=</span> pl.concat(quarters)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span>filings<span class="sc">.</span>height<span class="sc">:,}</span><span class="ss"> filings"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>30,500 filings</code></pre>
 </div>
 </div>
 <p>The package has already converted <code>filed</code> to a date, so we can get the month directly. Which three months had the most filings?</p>
-<div id="cf8da1d0" class="cell" data-execution_count="7">
+<div id="cf8da1d0" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>monthly <span class="op">=</span> (</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a>    filings</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>    .group_by(month<span class="op">=</span>pl.col(<span class="st">"filed"</span>).dt.strftime(<span class="st">"%B"</span>))</span>
@@ -544,7 +543,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb11-6"><a href="#cb11-6" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb11-7"><a href="#cb11-7" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-8"><a href="#cb11-8" aria-hidden="true" tabindex="-1"></a>monthly.head(<span class="dv">3</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="7">
+<div class="cell-output cell-output-display" data-execution_count="9">
 <div>
 
 <table class="dataframe caption-top table table-sm table-striped small" data-border="1">
@@ -576,20 +575,19 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="airlines" class="level2">
 <h2 class="anchored" data-anchor-id="airlines">3. How did airline revenue and taxes change?</h2>
 <p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/3_Find_Numeric_Facts.ipynb">third SEC notebook</a> compares American and United. Both airlines filed their 2021 annual reports in the first quarter of 2022. These reports also give us figures for 2019 and 2020.</p>
-<p>For the remaining examples we use <code>load_dera()</code> to read Parquet files under <code>DATA_DIR</code>. It returns a Polars LazyFrame, so we can specify the rows and columns we need before calling <code>.collect()</code>.</p>
-<p>We use the company identifiers (<code>cik</code>) to get the accession numbers (<code>adsh</code>) of the two filings.</p>
-<div id="b32c1ddc" class="cell" data-execution_count="8">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>sub <span class="op">=</span> dp.load_dera(<span class="st">"sub"</span>, <span class="st">"2022q1"</span>)</span>
+<p>In <code>filings_q1</code>, we can use each company’s identifier (<code>cik</code>) to find the accession number (<code>adsh</code>) of its 10-K. The only new table we need is <code>num</code>, which contains the numeric facts.</p>
+<div id="b32c1ddc" class="cell" data-execution_count="10">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(<span class="st">"2022q1.zip"</span>, tables<span class="op">=</span><span class="st">"num"</span>, <span class="op">**</span>options)</span>
 <span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>num <span class="op">=</span> dp.load_dera(<span class="st">"num"</span>, <span class="st">"2022q1"</span>)</span>
 <span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>reports <span class="op">=</span> (</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    sub</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    filings_q1.lazy()</span>
 <span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(pl.col(<span class="st">"form"</span>) <span class="op">==</span> <span class="st">"10-K"</span>, pl.col(<span class="st">"cik"</span>).is_in([<span class="dv">6201</span>, <span class="dv">100517</span>]))</span>
 <span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"adsh"</span>)</span>
 <span id="cb12-8"><a href="#cb12-8" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>Each filing includes figures for more than one entity. We use a semi join to keep facts from the two filings and <code>coreg</code> to pick out the operating airlines. We want annual amounts (<code>qtrs == 4</code>) in U.S. dollars.</p>
-<div id="69a4f496" class="cell" data-execution_count="9">
+<div id="69a4f496" class="cell" data-execution_count="11">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a>revenue <span class="op">=</span> <span class="st">"RevenueFromContractWithCustomerExcludingAssessedTax"</span></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a>tax <span class="op">=</span> <span class="st">"IncomeTaxExpenseBenefit"</span></span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>airlines <span class="op">=</span> {<span class="st">"AmericanAirlinesInc"</span>: <span class="st">"American"</span>, <span class="st">"UnitedAirLinesInc"</span>: <span class="st">"United"</span>}</span>
@@ -613,14 +611,15 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <span id="cb13-21"><a href="#cb13-21" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We can put revenue and tax expense side by side using <code>.pivot()</code>. With one fact per airline, year and tag, we don’t need an aggregation function.</p>
-<div id="24a0061c" class="cell" data-execution_count="10">
+<div id="24a0061c" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>(</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a>    annual</span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a>    .pivot(on<span class="op">=</span><span class="st">"tag"</span>, index<span class="op">=</span>[<span class="st">"airline"</span>, <span class="st">"year"</span>], values<span class="op">=</span><span class="st">"millions"</span>)</span>
 <span id="cb14-4"><a href="#cb14-4" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"airline"</span>, <span class="st">"year"</span>, <span class="st">"revenue"</span>, <span class="st">"tax"</span>)</span>
 <span id="cb14-5"><a href="#cb14-5" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"airline"</span>, <span class="st">"year"</span>)</span>
-<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="10">
+<span id="cb14-6"><a href="#cb14-6" aria-hidden="true" tabindex="-1"></a>    .with_columns(pl.col(<span class="st">"year"</span>).cast(pl.String))</span>
+<span id="cb14-7"><a href="#cb14-7" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="12">
 <div>
 
 <table class="dataframe caption-top table table-sm table-striped small" data-border="1">
@@ -635,37 +634,37 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <tbody>
 <tr class="odd">
 <td>"American"</td>
-<td>2,019</td>
+<td>"2019"</td>
 <td>45,761</td>
 <td>633</td>
 </tr>
 <tr class="even">
 <td>"American"</td>
-<td>2,020</td>
+<td>"2020"</td>
 <td>17,335</td>
 <td>-2,453</td>
 </tr>
 <tr class="odd">
 <td>"American"</td>
-<td>2,021</td>
+<td>"2021"</td>
 <td>29,880</td>
 <td>-500</td>
 </tr>
 <tr class="even">
 <td>"United"</td>
-<td>2,019</td>
+<td>"2019"</td>
 <td>43,259</td>
 <td>905</td>
 </tr>
 <tr class="odd">
 <td>"United"</td>
-<td>2,020</td>
+<td>"2020"</td>
 <td>15,355</td>
 <td>-1,753</td>
 </tr>
 <tr class="even">
 <td>"United"</td>
-<td>2,021</td>
+<td>"2021"</td>
 <td>24,634</td>
 <td>-593</td>
 </tr>
@@ -679,64 +678,70 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <section id="delta" class="level2">
 <h2 class="anchored" data-anchor-id="delta">4. Where did Delta earn its revenue?</h2>
 <p>In the <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/4_Find_Dimensional_Facts.ipynb">fourth SEC notebook</a> we see how a company can report the same measure along several <em>dimensions</em>. For example, Delta breaks down revenue by product and by destination. Adding all the rows would count the same revenue several times.</p>
-<p>For this and the remaining examples we use the Financial Statement and Notes Data Set for the first quarter of 2024. As we need to find a 10-K in each case, it helps to write a short function.</p>
-<div id="c618b1c7" class="cell" data-execution_count="11">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>sub_notes <span class="op">=</span> dp.load_dera(<span class="st">"sub_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>num_notes <span class="op">=</span> dp.load_dera(<span class="st">"num_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-4"><a href="#cb15-4" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb15-5"><a href="#cb15-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_10k(cik):</span>
-<span id="cb15-6"><a href="#cb15-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (</span>
-<span id="cb15-7"><a href="#cb15-7" aria-hidden="true" tabindex="-1"></a>        sub_notes</span>
-<span id="cb15-8"><a href="#cb15-8" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">filter</span>(pl.col(<span class="st">"cik"</span>) <span class="op">==</span> cik, pl.col(<span class="st">"form"</span>) <span class="op">==</span> <span class="st">"10-K"</span>)</span>
-<span id="cb15-9"><a href="#cb15-9" aria-hidden="true" tabindex="-1"></a>        .select(<span class="st">"adsh"</span>)</span>
-<span id="cb15-10"><a href="#cb15-10" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>For questions 4–6 we use the Financial Statement and Notes Data Set for the first quarter of 2024. We’ll start with the filings, numeric facts and dimensions. The text of the notes can wait until question 5.</p>
+<div id="notes-files" class="cell" data-execution_count="13">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb15"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb15-1"><a href="#cb15-1" aria-hidden="true" tabindex="-1"></a>notes <span class="op">=</span> <span class="st">"2024q1_notes.zip"</span></span>
+<span id="cb15-2"><a href="#cb15-2" aria-hidden="true" tabindex="-1"></a>tables <span class="op">=</span> [<span class="st">"sub_notes"</span>, <span class="st">"num_notes"</span>, <span class="st">"dim_notes"</span>]</span>
+<span id="cb15-3"><a href="#cb15-3" aria-hidden="true" tabindex="-1"></a>paths <span class="op">=</span> dp.update_dera_file(notes, tables<span class="op">=</span>tables, <span class="op">**</span>options)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+<p>We’ll need to find the 10-Ks filed by Delta, Marriott and Amazon. We can use the same function for all three.</p>
+<div id="c618b1c7" class="cell" data-execution_count="14">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>sub_notes <span class="op">=</span> dp.load_dera(<span class="st">"sub_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>num_notes <span class="op">=</span> dp.load_dera(<span class="st">"num_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> get_10k(cik):</span>
+<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> (</span>
+<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>        sub_notes</span>
+<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">filter</span>(pl.col(<span class="st">"cik"</span>) <span class="op">==</span> cik, pl.col(<span class="st">"form"</span>) <span class="op">==</span> <span class="st">"10-K"</span>)</span>
+<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        .select(<span class="st">"adsh"</span>)</span>
+<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>    )</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We link Delta’s revenue figures to the descriptions in <code>dim_notes</code>. The <a href="https://www.sec.gov/files/fsnds_2.pdf#page=13">SEC’s data dictionary</a> explains how <code>iprx</code> distinguishes facts that would otherwise have the same key. We take the first value (<code>iprx == 0</code> in these files).</p>
-<div id="a5c5ab7a" class="cell" data-execution_count="12">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>dim_notes <span class="op">=</span> dp.load_dera(<span class="st">"dim_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a>year_end <span class="op">=</span> date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>)</span>
-<span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-4"><a href="#cb16-4" aria-hidden="true" tabindex="-1"></a>delta <span class="op">=</span> (</span>
-<span id="cb16-5"><a href="#cb16-5" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
-<span id="cb16-6"><a href="#cb16-6" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(<span class="dv">27904</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb16-7"><a href="#cb16-7" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb16-8"><a href="#cb16-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"tag"</span>) <span class="op">==</span> revenue,</span>
-<span id="cb16-9"><a href="#cb16-9" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> year_end,</span>
-<span id="cb16-10"><a href="#cb16-10" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"qtrs"</span>) <span class="op">==</span> <span class="dv">4</span>,</span>
-<span id="cb16-11"><a href="#cb16-11" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"uom"</span>) <span class="op">==</span> <span class="st">"USD"</span>,</span>
-<span id="cb16-12"><a href="#cb16-12" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"iprx"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
-<span id="cb16-13"><a href="#cb16-13" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb16-14"><a href="#cb16-14" aria-hidden="true" tabindex="-1"></a>    .join(dim_notes, left_on<span class="op">=</span><span class="st">"dimh"</span>, right_on<span class="op">=</span><span class="st">"dimhash"</span>)</span>
-<span id="cb16-15"><a href="#cb16-15" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"dimn"</span>, <span class="st">"segments"</span>, <span class="st">"value"</span>)</span>
-<span id="cb16-16"><a href="#cb16-16" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
-<span id="cb16-17"><a href="#cb16-17" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb16-18"><a href="#cb16-18" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb16-19"><a href="#cb16-19" aria-hidden="true" tabindex="-1"></a>delta.height</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="12">
+<div id="a5c5ab7a" class="cell" data-execution_count="15">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a>dim_notes <span class="op">=</span> dp.load_dera(<span class="st">"dim_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb17-2"><a href="#cb17-2" aria-hidden="true" tabindex="-1"></a>year_end <span class="op">=</span> date(<span class="dv">2023</span>, <span class="dv">12</span>, <span class="dv">31</span>)</span>
+<span id="cb17-3"><a href="#cb17-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-4"><a href="#cb17-4" aria-hidden="true" tabindex="-1"></a>delta <span class="op">=</span> (</span>
+<span id="cb17-5"><a href="#cb17-5" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
+<span id="cb17-6"><a href="#cb17-6" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(<span class="dv">27904</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb17-7"><a href="#cb17-7" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb17-8"><a href="#cb17-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"tag"</span>) <span class="op">==</span> revenue,</span>
+<span id="cb17-9"><a href="#cb17-9" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> year_end,</span>
+<span id="cb17-10"><a href="#cb17-10" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"qtrs"</span>) <span class="op">==</span> <span class="dv">4</span>,</span>
+<span id="cb17-11"><a href="#cb17-11" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"uom"</span>) <span class="op">==</span> <span class="st">"USD"</span>,</span>
+<span id="cb17-12"><a href="#cb17-12" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"iprx"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
+<span id="cb17-13"><a href="#cb17-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb17-14"><a href="#cb17-14" aria-hidden="true" tabindex="-1"></a>    .join(dim_notes, left_on<span class="op">=</span><span class="st">"dimh"</span>, right_on<span class="op">=</span><span class="st">"dimhash"</span>)</span>
+<span id="cb17-15"><a href="#cb17-15" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"dimn"</span>, <span class="st">"segments"</span>, <span class="st">"value"</span>)</span>
+<span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
+<span id="cb17-17"><a href="#cb17-17" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb17-18"><a href="#cb17-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb17-19"><a href="#cb17-19" aria-hidden="true" tabindex="-1"></a>delta.height</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="15">
 <pre><code>25</code></pre>
 </div>
 </div>
 <p>Of these facts, we want those with just one dimension (<code>dimn == 1</code>) that give revenue by destination. We show the amounts in millions of dollars.</p>
-<div id="01772332" class="cell" data-execution_count="13">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a>destinations <span class="op">=</span> (</span>
-<span id="cb18-2"><a href="#cb18-2" aria-hidden="true" tabindex="-1"></a>    delta</span>
-<span id="cb18-3"><a href="#cb18-3" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb18-4"><a href="#cb18-4" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">1</span>,</span>
-<span id="cb18-5"><a href="#cb18-5" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"segments"</span>).<span class="bu">str</span>.starts_with(<span class="st">"AirlineDestinations="</span>),</span>
-<span id="cb18-6"><a href="#cb18-6" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb18-7"><a href="#cb18-7" aria-hidden="true" tabindex="-1"></a>    .select(</span>
-<span id="cb18-8"><a href="#cb18-8" aria-hidden="true" tabindex="-1"></a>        region<span class="op">=</span>pl.col(<span class="st">"segments"</span>)</span>
-<span id="cb18-9"><a href="#cb18-9" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">str</span>.strip_prefix(<span class="st">"AirlineDestinations="</span>)</span>
-<span id="cb18-10"><a href="#cb18-10" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">str</span>.strip_suffix(<span class="st">"Destination;"</span>)</span>
-<span id="cb18-11"><a href="#cb18-11" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">str</span>.replace(<span class="st">"LatinAmerica"</span>, <span class="st">"Latin America"</span>),</span>
-<span id="cb18-12"><a href="#cb18-12" aria-hidden="true" tabindex="-1"></a>        millions<span class="op">=</span>(pl.col(<span class="st">"value"</span>) <span class="op">/</span> <span class="fl">1e6</span>).cast(pl.Int64),</span>
-<span id="cb18-13"><a href="#cb18-13" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb18-14"><a href="#cb18-14" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"millions"</span>, descending<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb18-15"><a href="#cb18-15" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb18-16"><a href="#cb18-16" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb18-17"><a href="#cb18-17" aria-hidden="true" tabindex="-1"></a>destinations</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="13">
+<div id="01772332" class="cell" data-execution_count="16">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>destinations <span class="op">=</span> (</span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    delta</span>
+<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">1</span>,</span>
+<span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"segments"</span>).<span class="bu">str</span>.starts_with(<span class="st">"AirlineDestinations="</span>),</span>
+<span id="cb19-6"><a href="#cb19-6" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb19-7"><a href="#cb19-7" aria-hidden="true" tabindex="-1"></a>    .select(</span>
+<span id="cb19-8"><a href="#cb19-8" aria-hidden="true" tabindex="-1"></a>        region<span class="op">=</span>pl.col(<span class="st">"segments"</span>)</span>
+<span id="cb19-9"><a href="#cb19-9" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">str</span>.strip_prefix(<span class="st">"AirlineDestinations="</span>)</span>
+<span id="cb19-10"><a href="#cb19-10" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">str</span>.strip_suffix(<span class="st">"Destination;"</span>)</span>
+<span id="cb19-11"><a href="#cb19-11" aria-hidden="true" tabindex="-1"></a>        .<span class="bu">str</span>.replace(<span class="st">"LatinAmerica"</span>, <span class="st">"Latin America"</span>),</span>
+<span id="cb19-12"><a href="#cb19-12" aria-hidden="true" tabindex="-1"></a>        millions<span class="op">=</span>(pl.col(<span class="st">"value"</span>) <span class="op">/</span> <span class="fl">1e6</span>).cast(pl.Int64),</span>
+<span id="cb19-13"><a href="#cb19-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb19-14"><a href="#cb19-14" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"millions"</span>, descending<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb19-15"><a href="#cb19-15" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb19-16"><a href="#cb19-16" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb19-17"><a href="#cb19-17" aria-hidden="true" tabindex="-1"></a>destinations</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="16">
 <div>
 
 <table class="dataframe caption-top table table-sm table-striped small" data-border="1">
@@ -769,11 +774,11 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 </div>
 </div>
 <p>Do these four amounts add up to the total Delta reported? The total is the fact with no dimensions.</p>
-<div id="493c3d45" class="cell" data-execution_count="14">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>total <span class="op">=</span> delta.<span class="bu">filter</span>(pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">0</span>)[<span class="st">"value"</span>].item()</span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Sum of regions  </span><span class="sc">{</span>destinations[<span class="st">'millions'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:&gt;8,}</span><span class="ss">"</span>)</span>
-<span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Reported total  </span><span class="sc">{</span>total <span class="op">/</span> <span class="fl">1e6</span><span class="sc">:&gt;8,.0f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="493c3d45" class="cell" data-execution_count="17">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>total <span class="op">=</span> delta.<span class="bu">filter</span>(pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">0</span>)[<span class="st">"value"</span>].item()</span>
+<span id="cb20-2"><a href="#cb20-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Sum of regions  </span><span class="sc">{</span>destinations[<span class="st">'millions'</span>]<span class="sc">.</span><span class="bu">sum</span>()<span class="sc">:&gt;8,}</span><span class="ss">"</span>)</span>
+<span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"Reported total  </span><span class="sc">{</span>total <span class="op">/</span> <span class="fl">1e6</span><span class="sc">:&gt;8,.0f}</span><span class="ss">"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Sum of regions    58,048
 Reported total    58,048</code></pre>
@@ -783,28 +788,29 @@ Reported total    58,048</code></pre>
 <section id="marriott" class="level2">
 <h2 class="anchored" data-anchor-id="marriott">5. Where does Marriott discuss revenue?</h2>
 <p>A single text fact can contain an entire note. Following the <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb">fifth SEC notebook</a>, we retrieve Marriott’s summary of significant accounting policies. We use <code>.item()</code> because we expect just one cell.</p>
-<div id="45644338" class="cell" data-execution_count="15">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>txt_notes <span class="op">=</span> dp.load_dera(<span class="st">"txt_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb21-2"><a href="#cb21-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-3"><a href="#cb21-3" aria-hidden="true" tabindex="-1"></a>policy <span class="op">=</span> (</span>
-<span id="cb21-4"><a href="#cb21-4" aria-hidden="true" tabindex="-1"></a>    txt_notes</span>
-<span id="cb21-5"><a href="#cb21-5" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(<span class="dv">1048286</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb21-6"><a href="#cb21-6" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(pl.col(<span class="st">"tag"</span>) <span class="op">==</span> <span class="st">"SignificantAccountingPoliciesTextBlock"</span>)</span>
-<span id="cb21-7"><a href="#cb21-7" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"value"</span>)</span>
-<span id="cb21-8"><a href="#cb21-8" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
-<span id="cb21-9"><a href="#cb21-9" aria-hidden="true" tabindex="-1"></a>    .item()</span>
-<span id="cb21-10"><a href="#cb21-10" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb21-11"><a href="#cb21-11" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb21-12"><a href="#cb21-12" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(policy)<span class="sc">:,}</span><span class="ss"> characters, </span><span class="sc">{</span>policy<span class="sc">.</span>lower()<span class="sc">.</span>count(<span class="st">'revenue'</span>)<span class="sc">}</span><span class="ss"> matches"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="45644338" class="cell" data-execution_count="18">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(notes, tables<span class="op">=</span><span class="st">"txt_notes"</span>, <span class="op">**</span>options)</span>
+<span id="cb22-2"><a href="#cb22-2" aria-hidden="true" tabindex="-1"></a>txt_notes <span class="op">=</span> dp.load_dera(<span class="st">"txt_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb22-3"><a href="#cb22-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-4"><a href="#cb22-4" aria-hidden="true" tabindex="-1"></a>policy <span class="op">=</span> (</span>
+<span id="cb22-5"><a href="#cb22-5" aria-hidden="true" tabindex="-1"></a>    txt_notes</span>
+<span id="cb22-6"><a href="#cb22-6" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(<span class="dv">1048286</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb22-7"><a href="#cb22-7" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(pl.col(<span class="st">"tag"</span>) <span class="op">==</span> <span class="st">"SignificantAccountingPoliciesTextBlock"</span>)</span>
+<span id="cb22-8"><a href="#cb22-8" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"value"</span>)</span>
+<span id="cb22-9"><a href="#cb22-9" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
+<span id="cb22-10"><a href="#cb22-10" aria-hidden="true" tabindex="-1"></a>    .item()</span>
+<span id="cb22-11"><a href="#cb22-11" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb22-12"><a href="#cb22-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb22-13"><a href="#cb22-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="ss">f"</span><span class="sc">{</span><span class="bu">len</span>(policy)<span class="sc">:,}</span><span class="ss"> characters, </span><span class="sc">{</span>policy<span class="sc">.</span>lower()<span class="sc">.</span>count(<span class="st">'revenue'</span>)<span class="sc">}</span><span class="ss"> matches"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>40,762 characters, 40 matches</code></pre>
 </div>
 </div>
 <p>We can search the full note and display just the heading where Marriott first mentions revenue.</p>
-<div id="a0798cfe" class="cell" data-execution_count="16">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>start <span class="op">=</span> policy.lower().index(<span class="st">"revenue"</span>)</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(policy[start:].split(<span class="st">" : "</span>, <span class="dv">1</span>)[<span class="dv">0</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="a0798cfe" class="cell" data-execution_count="19">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a>start <span class="op">=</span> policy.lower().index(<span class="st">"revenue"</span>)</span>
+<span id="cb24-2"><a href="#cb24-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb24-3"><a href="#cb24-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(policy[start:].split(<span class="st">" : "</span>, <span class="dv">1</span>)[<span class="dv">0</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-stdout">
 <pre><code>Revenue Recognition Base Management and Incentive Management Fees</code></pre>
 </div>
@@ -814,59 +820,60 @@ Reported total    58,048</code></pre>
 <section id="amazon" class="level2">
 <h2 class="anchored" data-anchor-id="amazon">6. Which measures did Amazon define?</h2>
 <p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb">sixth SEC notebook</a> looks at tags that Amazon added to the standard taxonomy. We start with the tags for monetary amounts, excluding headings.</p>
-<div id="eb9929ac" class="cell" data-execution_count="17">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a>tag_notes <span class="op">=</span> dp.load_dera(<span class="st">"tag_notes"</span>, <span class="st">"2024q1"</span>)</span>
-<span id="cb25-2"><a href="#cb25-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb25-3"><a href="#cb25-3" aria-hidden="true" tabindex="-1"></a>custom <span class="op">=</span> (</span>
-<span id="cb25-4"><a href="#cb25-4" aria-hidden="true" tabindex="-1"></a>    tag_notes</span>
-<span id="cb25-5"><a href="#cb25-5" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb25-6"><a href="#cb25-6" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"custom"</span>),</span>
-<span id="cb25-7"><a href="#cb25-7" aria-hidden="true" tabindex="-1"></a>        <span class="op">~</span>pl.col(<span class="st">"abstract"</span>),</span>
-<span id="cb25-8"><a href="#cb25-8" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"datatype"</span>) <span class="op">==</span> <span class="st">"monetary"</span>,</span>
-<span id="cb25-9"><a href="#cb25-9" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb25-10"><a href="#cb25-10" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"version"</span>, <span class="st">"tag"</span>)</span>
-<span id="cb25-11"><a href="#cb25-11" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div id="eb9929ac" class="cell" data-execution_count="20">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(notes, tables<span class="op">=</span><span class="st">"tag_notes"</span>, <span class="op">**</span>options)</span>
+<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>tag_notes <span class="op">=</span> dp.load_dera(<span class="st">"tag_notes"</span>, <span class="st">"2024q1"</span>)</span>
+<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>custom <span class="op">=</span> (</span>
+<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>    tag_notes</span>
+<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"custom"</span>),</span>
+<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>        <span class="op">~</span>pl.col(<span class="st">"abstract"</span>),</span>
+<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"datatype"</span>) <span class="op">==</span> <span class="st">"monetary"</span>,</span>
+<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"version"</span>, <span class="st">"tag"</span>)</span>
+<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>For a custom tag, <code>version</code> is the accession number of the filing in which the company defined the tag. We join on both <code>version</code> and <code>tag</code> and keep facts without dimensions. How many distinct tags do we find?</p>
-<div id="be1e0a87" class="cell" data-execution_count="18">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a>amazon <span class="op">=</span> (</span>
-<span id="cb26-2"><a href="#cb26-2" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
-<span id="cb26-3"><a href="#cb26-3" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(<span class="dv">1018724</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb26-4"><a href="#cb26-4" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb26-5"><a href="#cb26-5" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"version"</span>) <span class="op">==</span> pl.col(<span class="st">"adsh"</span>),</span>
-<span id="cb26-6"><a href="#cb26-6" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> year_end,</span>
-<span id="cb26-7"><a href="#cb26-7" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
-<span id="cb26-8"><a href="#cb26-8" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb26-9"><a href="#cb26-9" aria-hidden="true" tabindex="-1"></a>    .join(custom, on<span class="op">=</span>[<span class="st">"version"</span>, <span class="st">"tag"</span>], how<span class="op">=</span><span class="st">"semi"</span>)</span>
-<span id="cb26-10"><a href="#cb26-10" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"tag"</span>, <span class="st">"qtrs"</span>, <span class="st">"uom"</span>, <span class="st">"iprx"</span>, <span class="st">"value"</span>)</span>
-<span id="cb26-11"><a href="#cb26-11" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
-<span id="cb26-12"><a href="#cb26-12" aria-hidden="true" tabindex="-1"></a>)</span>
-<span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>amazon[<span class="st">"tag"</span>].n_unique()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="18">
+<div id="be1e0a87" class="cell" data-execution_count="21">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>amazon <span class="op">=</span> (</span>
+<span id="cb27-2"><a href="#cb27-2" aria-hidden="true" tabindex="-1"></a>    num_notes</span>
+<span id="cb27-3"><a href="#cb27-3" aria-hidden="true" tabindex="-1"></a>    .join(get_10k(<span class="dv">1018724</span>), on<span class="op">=</span><span class="st">"adsh"</span>, how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb27-4"><a href="#cb27-4" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb27-5"><a href="#cb27-5" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"version"</span>) <span class="op">==</span> pl.col(<span class="st">"adsh"</span>),</span>
+<span id="cb27-6"><a href="#cb27-6" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"ddate"</span>) <span class="op">==</span> year_end,</span>
+<span id="cb27-7"><a href="#cb27-7" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"dimn"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
+<span id="cb27-8"><a href="#cb27-8" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb27-9"><a href="#cb27-9" aria-hidden="true" tabindex="-1"></a>    .join(custom, on<span class="op">=</span>[<span class="st">"version"</span>, <span class="st">"tag"</span>], how<span class="op">=</span><span class="st">"semi"</span>)</span>
+<span id="cb27-10"><a href="#cb27-10" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"tag"</span>, <span class="st">"qtrs"</span>, <span class="st">"uom"</span>, <span class="st">"iprx"</span>, <span class="st">"value"</span>)</span>
+<span id="cb27-11"><a href="#cb27-11" aria-hidden="true" tabindex="-1"></a>    .collect()</span>
+<span id="cb27-12"><a href="#cb27-12" aria-hidden="true" tabindex="-1"></a>)</span>
+<span id="cb27-13"><a href="#cb27-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb27-14"><a href="#cb27-14" aria-hidden="true" tabindex="-1"></a>amazon[<span class="st">"tag"</span>].n_unique()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="21">
 <pre><code>47</code></pre>
 </div>
 </div>
 <p>Some of these measures are balances at year-end. Others cover a period. Here are three annual amounts in millions of dollars.</p>
-<div id="eb80b944" class="cell" data-execution_count="19">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>measures <span class="op">=</span> [</span>
-<span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"FulfillmentExpense"</span>,</span>
-<span id="cb28-3"><a href="#cb28-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"FinanceLeaseCost"</span>,</span>
-<span id="cb28-4"><a href="#cb28-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"InterestPaidOnLongTermDebt"</span>,</span>
-<span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>]</span>
-<span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb28-7"><a href="#cb28-7" aria-hidden="true" tabindex="-1"></a>(</span>
-<span id="cb28-8"><a href="#cb28-8" aria-hidden="true" tabindex="-1"></a>    amazon</span>
-<span id="cb28-9"><a href="#cb28-9" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
-<span id="cb28-10"><a href="#cb28-10" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"tag"</span>).is_in(measures),</span>
-<span id="cb28-11"><a href="#cb28-11" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"qtrs"</span>) <span class="op">==</span> <span class="dv">4</span>,</span>
-<span id="cb28-12"><a href="#cb28-12" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"uom"</span>) <span class="op">==</span> <span class="st">"USD"</span>,</span>
-<span id="cb28-13"><a href="#cb28-13" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"iprx"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
-<span id="cb28-14"><a href="#cb28-14" aria-hidden="true" tabindex="-1"></a>    )</span>
-<span id="cb28-15"><a href="#cb28-15" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"tag"</span>, millions<span class="op">=</span>(pl.col(<span class="st">"value"</span>) <span class="op">/</span> <span class="fl">1e6</span>).cast(pl.Int64))</span>
-<span id="cb28-16"><a href="#cb28-16" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"millions"</span>, descending<span class="op">=</span><span class="va">True</span>)</span>
-<span id="cb28-17"><a href="#cb28-17" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-<div class="cell-output cell-output-display" data-execution_count="19">
+<div id="eb80b944" class="cell" data-execution_count="22">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>measures <span class="op">=</span> [</span>
+<span id="cb29-2"><a href="#cb29-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"FulfillmentExpense"</span>,</span>
+<span id="cb29-3"><a href="#cb29-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"FinanceLeaseCost"</span>,</span>
+<span id="cb29-4"><a href="#cb29-4" aria-hidden="true" tabindex="-1"></a>    <span class="st">"InterestPaidOnLongTermDebt"</span>,</span>
+<span id="cb29-5"><a href="#cb29-5" aria-hidden="true" tabindex="-1"></a>]</span>
+<span id="cb29-6"><a href="#cb29-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb29-7"><a href="#cb29-7" aria-hidden="true" tabindex="-1"></a>(</span>
+<span id="cb29-8"><a href="#cb29-8" aria-hidden="true" tabindex="-1"></a>    amazon</span>
+<span id="cb29-9"><a href="#cb29-9" aria-hidden="true" tabindex="-1"></a>    .<span class="bu">filter</span>(</span>
+<span id="cb29-10"><a href="#cb29-10" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"tag"</span>).is_in(measures),</span>
+<span id="cb29-11"><a href="#cb29-11" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"qtrs"</span>) <span class="op">==</span> <span class="dv">4</span>,</span>
+<span id="cb29-12"><a href="#cb29-12" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"uom"</span>) <span class="op">==</span> <span class="st">"USD"</span>,</span>
+<span id="cb29-13"><a href="#cb29-13" aria-hidden="true" tabindex="-1"></a>        pl.col(<span class="st">"iprx"</span>) <span class="op">==</span> <span class="dv">0</span>,</span>
+<span id="cb29-14"><a href="#cb29-14" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb29-15"><a href="#cb29-15" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"tag"</span>, millions<span class="op">=</span>(pl.col(<span class="st">"value"</span>) <span class="op">/</span> <span class="fl">1e6</span>).cast(pl.Int64))</span>
+<span id="cb29-16"><a href="#cb29-16" aria-hidden="true" tabindex="-1"></a>    .sort(<span class="st">"millions"</span>, descending<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb29-17"><a href="#cb29-17" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-display" data-execution_count="22">
 <div>
 
 <table class="dataframe caption-top table table-sm table-striped small" data-border="1">
