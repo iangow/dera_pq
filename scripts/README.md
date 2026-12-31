@@ -33,6 +33,12 @@ the stored outputs for the site. The build also converts the notebook to
 download and omitting the page's download links. Both files are served
 alongside the HTML article.
 
+The transfer figures in question 1 describe a single run. To refresh them,
+create `stats = {}` and temporarily add `on_complete=stats.update` to
+`scan_dera_sec()`. After the block, use `stats["requests"]`, `stats["received"]`
+and `stats["size"]` (both sizes in bytes), and `stats["elapsed"]` (seconds).
+Keep the measurement code out of the downloadable examples.
+
 To check navigation and search, serve the static output locally and open
 [the preview](http://127.0.0.1:8000/).
 
