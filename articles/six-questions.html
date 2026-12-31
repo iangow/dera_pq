@@ -800,6 +800,7 @@ Reported total    58,048</code></pre>
 </tbody>
 </table>
 <p>Downloading individual tables saved <strong>119 MiB</strong> and <strong>4.60 s</strong> on this run. The default keeps the ZIP so you can read other tables from it later.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a></p>
+<p>In question 4, <code>source="sec"</code> tells <code>dera_pq</code> to download just the ZIP directory and the three compressed tables. If you started with no local files, you now have three Parquet files (<code>sub_notes</code>, <code>num_notes</code> and <code>dim_notes</code>) and no ZIP file. <a href="#marriott">Question 5</a> reuses <code>sub_notes</code>. <a href="#amazon">Question 6</a> reuses both <code>sub_notes</code> and <code>num_notes</code>.</p>
 </section>
 </section>
 <section id="marriott" class="level2">
