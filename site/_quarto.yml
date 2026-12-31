@@ -4,6 +4,7 @@ project:
     - "*.qmd"
     - "!benchmarks.qmd"
     - "articles/*.qmd"
+    - "articles/six-questions.ipynb"
     - "news/*.qmd"
     - "reference/*.qmd"
     - "python/*.qmd"
@@ -12,7 +13,7 @@ project:
     - /llms.txt
 
 website:
-  title: SEC DERA
+  title: dera_pq
   site-url: https://iangow.github.io/dera_pq/
   favicon: mark.svg
   navbar:
@@ -22,6 +23,8 @@ website:
         href: getting-started.qmd
       - text: Guides
         menu:
+          - text: Six questions about SEC filings (Python)
+            href: articles/six-questions.ipynb
           - text: Working with the notes
             href: articles/getting-dera-notes.qmd
           - text: Which filings do the notes add?
@@ -39,6 +42,7 @@ website:
         href: https://github.com/iangow/dera_pq
         aria-label: GitHub repository
   page-footer:
+    center: "This project is independent of the SEC."
     left:
       - text: Ian D. Gow
         href: authors.qmd

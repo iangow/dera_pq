@@ -86,3 +86,21 @@ main .nav-tabs .nav-link.active {color: $primary; border-top-color: $primary;}
   .home-intro {padding-top: 1rem;}
   .navbar .navbar-nav {gap: .1rem;}
 }
+
+/* Polars output in the Python notebook. */
+.cell-output-display table.dataframe {
+  width: auto;
+  min-width: 48%;
+  border: 0;
+  font-variant-numeric: tabular-nums;
+  font-size: .94rem;
+}
+.cell-output-display table.dataframe :is(th, td) {
+  padding: .32rem .8rem;
+  text-align: right;
+  border-width: 0 0 1px;
+}
+.cell-output-display table.dataframe :is(th, td):first-child {text-align: left;}
+@media (max-width: 600px) {
+  .cell-output-display table.dataframe :is(th, td) {padding: .3rem; font-size: .86rem;}
+}

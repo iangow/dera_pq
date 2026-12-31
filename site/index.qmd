@@ -90,6 +90,10 @@ sub = dp.load_dera("sub", "2024q1")
 
 ## Explore the data
 
+[Six questions about SEC filings](articles/six-questions.ipynb)
+
+Follow the SEC's six Python notebooks using `dera_pq` and Polars.
+
 [Which filings do the notes add?](articles/filing-coverage.qmd)
 
 Compare the two data sets by accession number, starting with Apple’s filings.
