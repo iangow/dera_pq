@@ -799,7 +799,7 @@ Reported total    58,048</code></pre>
 <span id="cb20-3"><a href="#cb20-3" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb20-4"><a href="#cb20-4" aria-hidden="true" tabindex="-1"></a>txt_notes <span class="op">=</span> dp.load_dera(<span class="st">"txt_notes"</span>, <span class="st">"2024q1"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Without a cached ZIP, <code>dp.update_dera_file()</code> took <strong>6.39 s</strong> to download <strong>284 MiB</strong> and write the Parquet file for <code>txt_notes</code>.</p>
+<p>Using the ZIP cached in question 4, <code>dp.update_dera_file()</code> took <strong>1.57 s</strong> to check for a newer version at the SEC and write the Parquet file for <code>txt_notes</code>.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a> Without the cached ZIP, the same call downloaded 284 MiB and took 6.39 s.</p>
 <p>Putting the query in a function lets us run it on both the Parquet files and the original ZIP. We expect one matching fact and use <code>.item()</code> to get its text.</p>
 <div id="45644338" class="cell" data-execution_count="17">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> marriott_policy(sub, txt):</span>
@@ -842,14 +842,14 @@ Reported total    58,048</code></pre>
 </section>
 <section id="how-much-memory-did-the-query-use" class="level3">
 <h3 class="anchored" data-anchor-id="how-much-memory-did-the-query-use">How much time, memory and disk space did we need?</h3>
-<p>For both pandas timings, I adapted the code in the SEC notebook. The notebook reads both files in full and merges them before filtering. I first identified Marriott’s 10-K in <code>sub.tsv</code> and then searched <code>txt.tsv</code> for the note.<a href="#fn1" class="footnote-ref" id="fnref1" role="doc-noteref"><sup>1</sup></a></p>
+<p>For both pandas timings, I adapted the code in the SEC notebook. The notebook reads both files in full and merges them before filtering. I first identified Marriott’s 10-K in <code>sub.tsv</code> and then searched <code>txt.tsv</code> for the note.<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a></p>
 <table class="caption-top table">
 <thead>
 <tr class="header">
 <th style="text-align: left;">Method</th>
 <th style="text-align: right;">Time</th>
 <th style="text-align: right;">Peak RAM</th>
-<th style="text-align: right;">Disk space<a href="#fn2" class="footnote-ref" id="fnref2" role="doc-noteref"><sup>2</sup></a></th>
+<th style="text-align: right;">Disk space<a href="#fn3" class="footnote-ref" id="fnref3" role="doc-noteref"><sup>3</sup></a></th>
 </tr>
 </thead>
 <tbody>
@@ -886,7 +886,7 @@ Reported total    58,048</code></pre>
 </tbody>
 </table>
 <p>Reading <code>txt.tsv</code> in chunks with pandas reduced peak memory use by <strong>56%</strong> and saved less than a second. With Polars, streaming from the ZIP reduced peak memory use by <strong>77%</strong> and nearly halved the query time. The extracted files (<code>sub.tsv</code> and <code>txt.tsv</code>) took up nearly three times as much space as the corresponding Parquet files.</p>
-<p>Creating <code>txt_notes_2024q1.parquet</code> from the local ZIP with <code>dp.convert_dera_file()</code> took <strong>1.15 s</strong> and used <strong>0.85 GiB</strong> of memory at its peak. That’s about as long as it took to run a single query on the ZIP. Once we have the Parquet file, we can run new queries without decompressing and parsing <code>txt.tsv</code> each time.</p>
+<p><code>dp.convert_dera_file()</code> works directly from the local ZIP and skips the SEC check. Creating <code>txt_notes_2024q1.parquet</code> this way took <strong>1.15 s</strong> and used <strong>0.85 GiB</strong> of memory at its peak. That’s about as long as it took to run a single query on the ZIP. Once we have the Parquet file, we can run new queries without decompressing and parsing <code>txt.tsv</code> each time.</p>
 </section>
 </section>
 <section id="amazon" class="level2">
@@ -908,7 +908,7 @@ Reported total    58,048</code></pre>
 <span id="cb26-13"><a href="#cb26-13" aria-hidden="true" tabindex="-1"></a>    .select(<span class="st">"version"</span>, <span class="st">"tag"</span>)</span>
 <span id="cb26-14"><a href="#cb26-14" aria-hidden="true" tabindex="-1"></a>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>Without a cached ZIP, it took <strong>2.21 s</strong> to download <strong>26 MiB</strong> and write the Parquet file for <code>tag_notes</code>.</p>
+<p>With the ZIP still in the cache, <code>dp.update_dera_file()</code> took <strong>0.45 s</strong> to check for updates and write the Parquet file for <code>tag_notes</code>. Without the cached ZIP, the same call downloaded 26 MiB and took 2.21 s.</p>
 <p>For a custom tag, <code>version</code> is the accession number of the filing in which the company defined the tag. We join on both <code>version</code> and <code>tag</code> and keep facts without dimensions. How many distinct tags do we find?</p>
 <div id="be1e0a87" class="cell" data-execution_count="20">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>amazon <span class="op">=</span> (</span>
@@ -984,8 +984,9 @@ Reported total    58,048</code></pre>
 <div id="quarto-appendix" class="default"><section id="footnotes" class="footnotes footnotes-end-of-document" role="doc-endnotes"><h2 class="anchored quarto-appendix-heading">Footnotes</h2>
 
 <ol>
-<li id="fn1"><p>Times and peak memory use are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
-<li id="fn2"><p>I counted only the files we kept in addition to the 591 MiB ZIP. By default (<code>streaming=False</code>), <code>dp.scan_dera_zip()</code> extracts <code>sub.tsv</code> and <code>txt.tsv</code> (1.21 GiB in total) and deletes them when we leave the <code>with</code> block.<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn1"><p>For questions 5 and 6, I report the median of three runs with the ZIP cached and the requested Parquet file missing. Each check transferred 4 KiB. The times without a cached ZIP are from a single run.<a href="#fnref1" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn2"><p>Times and peak memory use are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.<a href="#fnref2" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
+<li id="fn3"><p>I counted only the files we kept in addition to the 591 MiB ZIP. By default (<code>streaming=False</code>), <code>dp.scan_dera_zip()</code> extracts <code>sub.tsv</code> and <code>txt.tsv</code> (1.21 GiB in total) and deletes them when we leave the <code>with</code> block.<a href="#fnref3" class="footnote-back" role="doc-backlink">↩︎</a></p></li>
 </ol>
 </section></div></main> <!-- /main -->
 <script id="quarto-html-after-body" type="application/javascript">

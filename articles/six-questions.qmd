@@ -358,7 +358,10 @@ dp.update_dera_file(
 txt_notes = dp.load_dera("txt_notes", "2024q1")
 ```
 
-Without a cached ZIP, `dp.update_dera_file()` took **6.39 s** to download **284 MiB** and write the Parquet file for `txt_notes`.
+Using the ZIP cached in question 4, `dp.update_dera_file()` took **1.57 s** to check for a newer version at the SEC and write the Parquet file for `txt_notes`.[^cached-updates]
+Without the cached ZIP, the same call downloaded 284 MiB and took 6.39 s.
+
+[^cached-updates]: For questions 5 and 6, I report the median of three runs with the ZIP cached and the requested Parquet file missing. Each check transferred 4 KiB. The times without a cached ZIP are from a single run.
 
 Putting the query in a function lets us run it on both the Parquet files and the original ZIP.
 We expect one matching fact and use `.item()` to get its text.
@@ -428,7 +431,8 @@ Reading `txt.tsv` in chunks with pandas reduced peak memory use by **56%** and s
 With Polars, streaming from the ZIP reduced peak memory use by **77%** and nearly halved the query time.
 The extracted files (`sub.tsv` and `txt.tsv`) took up nearly three times as much space as the corresponding Parquet files.
 
-Creating `txt_notes_2024q1.parquet` from the local ZIP with `dp.convert_dera_file()` took **1.15 s** and used **0.85 GiB** of memory at its peak.
+`dp.convert_dera_file()` works directly from the local ZIP and skips the SEC check.
+Creating `txt_notes_2024q1.parquet` this way took **1.15 s** and used **0.85 GiB** of memory at its peak.
 That's about as long as it took to run a single query on the ZIP.
 Once we have the Parquet file, we can run new queries without decompressing and parsing `txt.tsv` each time.
 
@@ -458,7 +462,8 @@ custom = (
 )
 ```
 
-Without a cached ZIP, it took **2.21 s** to download **26 MiB** and write the Parquet file for `tag_notes`.
+With the ZIP still in the cache, `dp.update_dera_file()` took **0.45 s** to check for updates and write the Parquet file for `tag_notes`.
+Without the cached ZIP, the same call downloaded 26 MiB and took 2.21 s.
 
 For a custom tag, `version` is the accession number of the filing in which the company defined the tag.
 We join on both `version` and `tag` and keep facts without dimensions.
