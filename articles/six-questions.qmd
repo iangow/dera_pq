@@ -210,17 +210,16 @@ For questions 4–6 we use the Financial Statement and Notes Data Set for the fi
 We'll start with the filings, numeric facts and dimensions.
 The text of the notes can wait until question 5.
 
-This time we'll use the default, `source="zip"`, so we can reuse the ZIP in questions 5 and 6.
-
 ```{python}
 dp.update_dera_file(
     "2024q1_notes.zip",
     tables=["sub_notes", "num_notes", "dim_notes"],
     skip_existing=True,
+    source="sec",
 );
 ```
 
-On one run with an empty cache and no Parquet files, `dp.update_dera_file()` took **12.85 s** to download the **591 MiB** ZIP and write the three Parquet files.
+Starting with an empty cache and no Parquet files, `dp.update_dera_file()` took **6.03 s** to download **161 MiB** of the **591 MiB** ZIP and write the three Parquet files.
 
 We'll need to find the 10-Ks filed by Delta, Marriott and Amazon.
 We can use the same function for all three.
@@ -297,6 +296,20 @@ print(f"Sum of regions  {destinations['millions'].sum():>8,}")
 print(f"Reported total  {total / 1e6:>8,.0f}")
 ```
 
+### Do we need the full ZIP? {#full-notes-zip}
+
+With `source="sec"`, we download just the tables we need and don't save a local copy of the ZIP.
+In one run, the three calls to `dp.update_dera_file()` in questions 4–6 downloaded **472 MiB** and took **14.62 s** in total, including the time to write the Parquet files.
+
+I also tried omitting `source="sec"` from all three calls.
+This downloaded the full **591 MiB** ZIP in question 4 and reused it in questions 5 and 6.
+The three calls took **14.68 s** in total.
+
+If you'd like a copy of the ZIP for the example in question 5, you can run `dp.download_dera_file("2024q1_notes.zip")`.
+You can leave the code in questions 5 and 6 unchanged.
+If a Parquet file is missing, `dera_pq` automatically reuses a cached ZIP that matches the SEC's copy.
+In my test, each check transferred just 4 KiB.
+
 ## 5. Where does Marriott discuss revenue? {#marriott}
 
 A single text fact can contain an entire note.
@@ -309,11 +322,13 @@ Here `dp.update_dera_file()` creates `txt_notes_2024q1.parquet` if we don't alre
 Polars scans the file when we call `.collect()`.
 
 ```{python}
-dp.update_dera_file("2024q1_notes.zip", tables="txt_notes", skip_existing=True)
+dp.update_dera_file(
+    "2024q1_notes.zip", tables="txt_notes", skip_existing=True, source="sec"
+)
 txt_notes = dp.load_dera("txt_notes", "2024q1")
 ```
 
-On the same run, `dp.update_dera_file()` took **1.41 s** to create the Parquet file from the ZIP cached in question 4.
+Without a cached ZIP, `dp.update_dera_file()` took **6.39 s** to download **284 MiB** and write the Parquet file for `txt_notes`.
 
 Putting the query in a function lets us run it on both the Parquet files and the original ZIP.
 We expect one matching fact and use `.item()` to get its text.
@@ -348,12 +363,9 @@ That query took **5.55 s**.
 
 ### Reading directly from a local ZIP
 
-We can also run the same query directly on `2024q1_notes.zip` without using the Parquet files.
+If you downloaded `2024q1_notes.zip` as described at the [end of question 4](#full-notes-zip), you can run the same query without using the Parquet files.
 `dp.scan_dera_zip()` looks in the working directory and then in the ZIP cache.
 With `streaming=True`, it reads both tables in batches without writing the extracted files to disk.
-
-If you already had the Parquet files, the earlier calls may have skipped the download.
-In that case, you can get the ZIP with `dp.download_dera_file("2024q1_notes.zip")`.
 
 ```python
 with dp.scan_dera_zip(
@@ -399,7 +411,9 @@ The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-da
 We start with the tags for monetary amounts, excluding headings.
 
 ```{python}
-dp.update_dera_file("2024q1_notes.zip", tables="tag_notes", skip_existing=True)
+dp.update_dera_file(
+    "2024q1_notes.zip", tables="tag_notes", skip_existing=True, source="sec"
+)
 tag_notes = dp.load_dera("tag_notes", "2024q1")
 
 custom = (
@@ -413,7 +427,7 @@ custom = (
 )
 ```
 
-Preparing `tag_notes` from the same cached ZIP took **0.43 s**.
+Without a cached ZIP, it took **2.21 s** to download **26 MiB** and write the Parquet file for `tag_notes`.
 
 For a custom tag, `version` is the accession number of the filing in which the company defined the tag.
 We join on both `version` and `tag` and keep facts without dimensions.
