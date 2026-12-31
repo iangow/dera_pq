@@ -453,12 +453,19 @@ Once we have the Parquet file, we can run new queries without decompressing and 
 ## 6. Which measures did Amazon define? {#amazon}
 
 The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb) looks at tags that Amazon added to the standard taxonomy.
-We start with the tags for monetary amounts, excluding headings.
 
 ```{python}
 dp.update_dera_file(
     "2024q1_notes.zip", tables="tag_notes", skip_existing=True, source="sec"
-)
+);
+```
+
+With the ZIP still in the cache, `dp.update_dera_file()` took **0.45 s** to check for updates and write the Parquet file for `tag_notes`.
+Without the cached ZIP, the same call downloaded 26 MiB and took 2.21 s.
+
+We start with the tags for monetary amounts, excluding headings.
+
+```{python}
 tag_notes = dp.load_dera("tag_notes", "2024q1")
 
 custom = (
@@ -471,9 +478,6 @@ custom = (
     .select("version", "tag")
 )
 ```
-
-With the ZIP still in the cache, `dp.update_dera_file()` took **0.45 s** to check for updates and write the Parquet file for `tag_notes`.
-Without the cached ZIP, the same call downloaded 26 MiB and took 2.21 s.
 
 For a custom tag, `version` is the accession number of the filing in which the company defined the tag.
 We join on both `version` and `tag` and keep facts without dimensions.
