@@ -236,8 +236,8 @@ We'll start with the filings, numeric facts and dimensions.
 Here we use the default, `source="zip"`, so we can reuse the ZIP in questions 5 and 6.
 On the first run, `dp.update_dera_file()` downloads `2024q1_notes.zip` (**591 MiB**) from the SEC unless `dera_pq` already has a current copy in its cache.
 
-On my Mac, downloading and checking the ZIP took **10.68 s**.
-The whole call took **12.85 s**, including the time to write the three Parquet files.
+On my Mac, downloading and checking the ZIP took **10.50 s**.
+The whole call took **13.16 s**, including the time to write the three Parquet files.
 
 ```{python}
 dp.update_dera_file(
@@ -336,9 +336,15 @@ When a Parquet file is missing, `dera_pq` uses the cached ZIP if it matches the 
 In my test, each check transferred just 4 KiB.
 If the ZIP is missing or out of date, `dera_pq` downloads only the table it needs.
 
-I also tried using the same setting for all three calls in questions 4–6, starting each run with no local files.
-With `source="sec"`, the three calls downloaded **472 MiB** and took **14.62 s** in total.
-With `source="zip"`, they downloaded the **591 MiB** ZIP once and took **14.68 s** in total.
+For questions 4–6, I timed just the three `dp.update_dera_file()` calls that download the data and write the five Parquet files.
+Each row shows one run starting with no local files.
+The first row uses the code as written.
+
+| `source` in Q4 | `source` in Q5–6 | Download | Total time |
+|:---|:---|---:|---:|
+| `"zip"` | `"sec"` | 591 MiB | **15.82 s** |
+| `"sec"` | `"sec"` | 472 MiB | 14.62 s |
+| `"zip"` | `"zip"` | 591 MiB | 14.68 s |
 
 ## 5. Where does Marriott discuss revenue? {#marriott}
 
@@ -348,20 +354,24 @@ It then selects Marriott's summary of significant accounting policies.
 
 We already have the filings (`sub_notes`) from question 4.
 Here `dp.update_dera_file()` creates `txt_notes_2024q1.parquet` if we don't already have a readable copy.
-`dp.load_dera()` opens that Parquet file as a Polars LazyFrame.
-Polars scans the file when we call `.collect()`.
 
 ```{python}
 dp.update_dera_file(
     "2024q1_notes.zip", tables="txt_notes", skip_existing=True, source="sec"
-)
-txt_notes = dp.load_dera("txt_notes", "2024q1")
+);
 ```
 
 Using the ZIP cached in question 4, `dp.update_dera_file()` took **1.57 s** to check for a newer version at the SEC and write the Parquet file for `txt_notes`.[^cached-updates]
 Without the cached ZIP, the same call downloaded 284 MiB and took 6.39 s.
 
-[^cached-updates]: For questions 5 and 6, I report the median of three runs with the ZIP cached and the requested Parquet file missing. Each check transferred 4 KiB. The times without a cached ZIP are from a single run.
+[^cached-updates]: For the individual timings in questions 5 and 6, I report the median of three separate runs with the ZIP cached and the requested Parquet file missing. Each check transferred 4 KiB. The times without a cached ZIP are from a single run.
+
+`dp.load_dera()` opens that Parquet file as a Polars LazyFrame.
+Polars scans the file when we call `.collect()`.
+
+```{python}
+txt_notes = dp.load_dera("txt_notes", "2024q1")
+```
 
 Putting the query in a function lets us run it on both the Parquet files and the original ZIP.
 We expect one matching fact and use `.item()` to get its text.
