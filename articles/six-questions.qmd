@@ -211,9 +211,8 @@ We'll start with the filings, numeric facts and dimensions.
 The text of the notes can wait until question 5.
 
 ```{python}
-notes = "2024q1_notes.zip"
 dp.update_dera_file(
-    notes,
+    "2024q1_notes.zip",
     tables=["sub_notes", "num_notes", "dim_notes"],
     skip_existing=True,
     source="sec",
@@ -303,7 +302,7 @@ We use `.item()` because we expect just one cell.
 
 ```{python}
 dp.update_dera_file(
-    notes, tables="txt_notes", skip_existing=True, source="sec"
+    "2024q1_notes.zip", tables="txt_notes", skip_existing=True, source="sec"
 )
 txt_notes = dp.load_dera("txt_notes", "2024q1")
 
@@ -337,7 +336,7 @@ We start with the tags for monetary amounts, excluding headings.
 
 ```{python}
 dp.update_dera_file(
-    notes, tables="tag_notes", skip_existing=True, source="sec"
+    "2024q1_notes.zip", tables="tag_notes", skip_existing=True, source="sec"
 )
 tag_notes = dp.load_dera("tag_notes", "2024q1")
 

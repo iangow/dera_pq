@@ -657,13 +657,12 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <p>In the <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/4_Find_Dimensional_Facts.ipynb">fourth SEC notebook</a> we see how a company can report the same measure along several <em>dimensions</em>. For example, Delta breaks down revenue by product and by destination. Adding all the rows would count the same revenue several times.</p>
 <p>For questions 4–6 we use the Financial Statement and Notes Data Set for the first quarter of 2024. We’ll start with the filings, numeric facts and dimensions. The text of the notes can wait until question 5.</p>
 <div id="notes-files" class="cell" data-execution_count="11">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>notes <span class="op">=</span> <span class="st">"2024q1_notes.zip"</span></span>
-<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
-<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    notes,</span>
-<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    tables<span class="op">=</span>[<span class="st">"sub_notes"</span>, <span class="st">"num_notes"</span>, <span class="st">"dim_notes"</span>],</span>
-<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    skip_existing<span class="op">=</span><span class="va">True</span>,</span>
-<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>    source<span class="op">=</span><span class="st">"sec"</span>,</span>
-<span id="cb12-7"><a href="#cb12-7" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
+<span id="cb12-2"><a href="#cb12-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>,</span>
+<span id="cb12-3"><a href="#cb12-3" aria-hidden="true" tabindex="-1"></a>    tables<span class="op">=</span>[<span class="st">"sub_notes"</span>, <span class="st">"num_notes"</span>, <span class="st">"dim_notes"</span>],</span>
+<span id="cb12-4"><a href="#cb12-4" aria-hidden="true" tabindex="-1"></a>    skip_existing<span class="op">=</span><span class="va">True</span>,</span>
+<span id="cb12-5"><a href="#cb12-5" aria-hidden="true" tabindex="-1"></a>    source<span class="op">=</span><span class="st">"sec"</span>,</span>
+<span id="cb12-6"><a href="#cb12-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>We’ll need to find the 10-Ks filed by Delta, Marriott and Amazon. We can use the same function for all three.</p>
 <div id="c618b1c7" class="cell" data-execution_count="12">
@@ -771,7 +770,7 @@ Reported total    58,048</code></pre>
 <p>A single text fact can contain an entire note. Following the <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/5_Find_Narrative_Text_Facts.ipynb">fifth SEC notebook</a>, we retrieve Marriott’s summary of significant accounting policies. We use <code>.item()</code> because we expect just one cell.</p>
 <div id="45644338" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
-<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    notes, tables<span class="op">=</span><span class="st">"txt_notes"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>
+<span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>, tables<span class="op">=</span><span class="st">"txt_notes"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>
 <span id="cb19-3"><a href="#cb19-3" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb19-4"><a href="#cb19-4" aria-hidden="true" tabindex="-1"></a>txt_notes <span class="op">=</span> dp.load_dera(<span class="st">"txt_notes"</span>, <span class="st">"2024q1"</span>)</span>
 <span id="cb19-5"><a href="#cb19-5" aria-hidden="true" tabindex="-1"></a></span>
@@ -805,7 +804,7 @@ Reported total    58,048</code></pre>
 <p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb">sixth SEC notebook</a> looks at tags that Amazon added to the standard taxonomy. We start with the tags for monetary amounts, excluding headings.</p>
 <div id="eb9929ac" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
-<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    notes, tables<span class="op">=</span><span class="st">"tag_notes"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>
+<span id="cb23-2"><a href="#cb23-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>, tables<span class="op">=</span><span class="st">"tag_notes"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>
 <span id="cb23-3"><a href="#cb23-3" aria-hidden="true" tabindex="-1"></a>)</span>
 <span id="cb23-4"><a href="#cb23-4" aria-hidden="true" tabindex="-1"></a>tag_notes <span class="op">=</span> dp.load_dera(<span class="st">"tag_notes"</span>, <span class="st">"2024q1"</span>)</span>
 <span id="cb23-5"><a href="#cb23-5" aria-hidden="true" tabindex="-1"></a></span>
