@@ -100,6 +100,7 @@ quartodoc:
       contents:
         - update_dera_file
         - update_dera
+        - update_dera_notes
     - title: Configuration and metadata
       contents:
         - doctor

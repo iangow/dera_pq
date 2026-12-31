@@ -35,6 +35,7 @@ from ._tables import (
 )
 from .convert import (
     Strategy,
+    _archive_parquet,
     _convert_open,
     _metadata,
     convert_dera_file,
@@ -611,12 +612,38 @@ def _requested_files(files):
     return dataset, files
 
 
+def _archive_orphans(folder, files, tables, client):
+    """Only a successful listing-based refresh can retire local periods."""
+    listed = {archive_info(file)[1] for file in files}
+    pattern = re.compile(rf"({'|'.join(tables)})_({PERIOD['dera_notes']})")
+    missing = {}
+    for path in sorted(folder.glob("*.parquet")):
+        match = pattern.fullmatch(path.stem)
+        if not match or match[2] in listed:
+            continue
+        if path.is_file() and not path.is_symlink():
+            missing.setdefault(match[2], []).append(path)
+
+    for period, paths in missing.items():
+        for path in paths:
+            _archive_parquet(path)
+            path.unlink()
+        noun = "file" if len(paths) == 1 else "files"
+        client.log(
+            f"The SEC no longer lists {period}. Archived {len(paths)} "
+            f"Parquet {noun} under {folder / 'archive'}."
+        )
+    return bool(missing)
+
+
 def update_dera(
     data_dir: str | Path | None = None,
     *,
+    dataset: str | None = None,
     cache: Cache = True,
     check_revision: bool = True,
     archive: bool = False,
+    archive_orphans: bool = True,
     user_agent: str | None = None,
     quiet: bool = False,
     max_tries: int = 10,
@@ -642,6 +669,10 @@ def update_dera(
     data_dir : str or Path, optional
         Root of the Parquet repository. Defaults to ``DATA_DIR`` and then
         the working directory. Tables go under ``dera/`` or ``dera_notes/``.
+    dataset : {"dera", "dera_notes"}, optional
+        Select the full listing, including all eight notes tables for
+        ``"dera_notes"``. Inferred from filenames or tables when supplied.
+        Defaults to statements.
     source : {"zip", "sec"}
         With ``"zip"``, download or reuse a full ZIP. With ``"sec"``, read
         just the selected members from the SEC or a matching cached ZIP.
@@ -659,6 +690,11 @@ def update_dera(
         Save replaced Parquet files under ``archive/`` with the old SEC ZIP
         revision in each filename. Reuse byte-identical archived copies.
         Also keep the old ZIP and its metadata if replacing a cached ZIP.
+    archive_orphans : bool
+        After a successful notes listing update, archive selected tables
+        for periods the SEC no longer lists. Report the periods and archive
+        location unless quiet. Pass False to keep them in place. Independent
+        of ``archive``. Giving explicit ``files`` never retires other periods.
     user_agent : str, optional
         Name and contact email for SEC requests. Defaults to ``SEC_USER_AGENT``.
     quiet : bool
@@ -675,7 +711,7 @@ def update_dera(
     files : str or iterable of str, optional
         Exact SEC filenames for one data set. When supplied, skip discovery
         and limit SEC requests to these files. Use a separate call for
-        notes and provide their filenames explicitly.
+        notes.
     tables : str or iterable of str, optional
         Omit to convert all tables in each ZIP (four statements or eight
         notes). Use table names as in ``load_dera()``, including the ``_notes``
@@ -690,6 +726,7 @@ def update_dera(
     Examples
     --------
     >>> import dera_pq as dp
+    >>> notes = dp.update_dera(dataset="dera_notes")
     >>> updates = dp.update_dera(
     ...     files="2024q1_notes.zip", tables="num_notes", source="sec"
     ... )
@@ -700,13 +737,22 @@ def update_dera(
     ... )
     """
     _check_source(source)
-    dataset = "dera"
+    if dataset is not None and dataset not in _SOURCES:
+        raise ValueError("Expected 'dera' or 'dera_notes'")
     if files is not None:
-        dataset, files = _requested_files(files)
-    elif tables is not None:
-        tables = names(tables, "tables")
-        if tables[0] in NOTES_SPECS:
-            dataset = "dera_notes"
+        kind, files = _requested_files(files)
+        if dataset is not None and dataset != kind:
+            raise ValueError(
+                "ZIP filenames do not match the requested dataset"
+            )
+        dataset = kind
+    if dataset is None:
+        dataset = "dera"
+        if tables is not None:
+            tables = names(tables, "tables")
+            if tables[0] in NOTES_SPECS:
+                dataset = "dera_notes"
+    retire = files is None and dataset == "dera_notes" and archive_orphans
     tables = conversion_tables(dataset, tables, strategy)
     root = dera_data_dir(data_dir)
     updated = []
@@ -776,6 +822,42 @@ def update_dera(
                     archive=archive,
                 )
                 updated.append((file, revision, http_iso(revision)))
-        if not updated and client is not None:
+        archived = retire and _archive_orphans(
+            root / dataset, files, tables, client
+        )
+        if not updated and not archived and client is not None:
             client.log(f"No updates needed for {dataset}.")
     return pl.DataFrame(updated, schema=_COLUMNS, orient="row")
+
+
+def update_dera_notes(
+    data_dir: str | Path | None = None, **kwargs
+) -> pl.DataFrame:
+    """Update missing or revised Financial Statement and Notes tables.
+
+    Equivalent to ``update_dera(dataset="dera_notes")``. By default, check
+    all eight tables for every period on the SEC notes listing. After a
+    successful listing update, report and archive retired periods for the
+    selected tables. Specify ``files`` to update only those ZIPs and leave
+    all other periods in place.
+
+    Parameters
+    ----------
+    data_dir : str or Path, optional
+        Parquet root. Defaults to ``DATA_DIR`` and then the working directory.
+    **kwargs
+        Other options for ``update_dera()``, such as ``tables``, ``files``,
+        ``source`` and ``archive_orphans``. The dataset is fixed to notes.
+
+    Returns
+    -------
+    polars.DataFrame
+        Updated ZIPs with ``file``, ``last_modified`` and ``last_modified_utc``.
+
+    Examples
+    --------
+    >>> import dera_pq as dp
+    >>> notes = dp.update_dera_notes()
+    >>> amounts = dp.update_dera_notes(tables="num_notes", source="sec")
+    """
+    return update_dera(data_dir, dataset="dera_notes", **kwargs)

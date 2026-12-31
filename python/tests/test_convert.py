@@ -605,6 +605,17 @@ def test_large_note_record_crosses_block_boundaries(
     assert meta["dera_initial_parse_problem_count"] == "0"
 
 
+def test_leading_zero_in_numeric_date(tmp_path):
+    # EquipmentDeposits in the August 2026 notes has a year of 0202.
+    archive = make_notes(tmp_path, {"num_notes": [{"ddate": "02020630"}]})
+    expected = [date(202, 6, 30)]
+    for streaming in (False, True):
+        df = dp.read_dera_zip(archive, table="num_notes", streaming=streaming)
+        assert df["ddate"].to_list() == expected
+    path = dp.convert_dera_file(archive, tmp_path, tables="num_notes")
+    assert pl.read_parquet(path["num_notes"])["ddate"].to_list() == expected
+
+
 def test_invalid_typed_note_retries_with_diagnostics(tmp_path):
     path = make_notes(
         tmp_path, {"num_notes": [{"value": "NA"}, {"value": "bad"}]}

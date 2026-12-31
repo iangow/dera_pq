@@ -700,3 +700,90 @@ def test_skip_revision_notes_in_custom_cache(sec, tmp_path):
     with pytest.raises(TypeError, match="check_revision"):
         dp.download_dera_file(name, cache=folder, check_revision="False")
     assert not sec.requests
+
+
+def test_update_dera_notes_uses_notes_defaults_and_forwards_options(sec):
+    sec.payload = make_zip("dera_notes")
+    sec.listing = ["2025q3_notes.zip"]
+    assert dp.update_dera_notes()["file"].to_list() == sec.listing
+    assert dp.local_dera_periods("dera_notes")["complete"].to_list() == [True]
+    assert dp.update_dera(dataset="dera_notes").is_empty()
+
+    root = sec.output / "sample"
+    updates = dp.update_dera_notes(
+        root, files=sec.listing, tables="num_notes", check_revision=False
+    )
+    assert updates["file"].to_list() == sec.listing
+    assert list((root / "dera_notes").glob("*.parquet")) == [
+        root / "dera_notes" / "num_notes_2025q3.parquet"
+    ]
+    with pytest.raises(ValueError, match="dataset"):
+        dp.update_dera_notes(files=NAME)
+
+
+def test_notes_listing_archives_replaced_months_and_reports(sec, capsys):
+    sec.payload = make_zip("dera_notes")
+    old = dp.update_dera_file("2025_07_notes.zip")
+    folder = old["sub_notes"].parent
+    original = old["sub_notes"].read_bytes()
+    extra = folder / "custom_notes_2025_07.parquet"
+    extra.write_bytes(b"unmanaged")
+    sec.listing = ["2025q3_notes.zip"]
+    dp.update_dera(dataset="dera_notes", archive_orphans=False)
+    assert all(p.exists() for p in old.values())
+    capsys.readouterr()
+
+    assert dp.update_dera_notes().is_empty()
+    notice = capsys.readouterr().err
+    assert "2025_07" in notice and "Archived 8" in notice
+    assert str(folder / "archive") in notice
+    assert "No updates needed" not in notice
+    assert not any(p.exists() for p in old.values())
+    assert extra.read_bytes() == b"unmanaged"
+    assert dp.local_dera_periods("dera_notes")["period"].to_list() == [
+        "2025q3"
+    ]
+    copies = list((folder / "archive").glob("sub_notes_2025_07_*.parquet"))
+    assert len(copies) == 1 and copies[0].read_bytes() == original
+    dp.update_dera_file("2025_07_notes.zip", tables="sub_notes")
+    dp.update_dera(dataset="dera_notes", quiet=True)
+    assert not old["sub_notes"].exists()
+    assert "Archived" not in capsys.readouterr().err
+    assert list((folder / "archive").glob("sub_notes_*.parquet")) == copies
+
+
+def test_archive_orphans_scoped_to_successful_listing(sec):
+    sec.payload = make_zip("dera_notes")
+    old = dp.update_dera_file("2025_07_notes.zip")
+    sec.listing = ["2025q3_notes.zip"]
+    dp.update_dera(files=sec.listing)
+    assert all(p.exists() for p in old.values())
+    sec.actions.append("head-error")
+    with pytest.raises(RuntimeError, match="503"):
+        dp.update_dera(tables="sub_notes", max_tries=1)
+    assert all(p.exists() for p in old.values())
+    dp.update_dera(tables="sub_notes")
+    assert not old["sub_notes"].exists()
+    assert old["num_notes"].is_file()
+
+
+def test_archive_failure_keeps_period(sec):
+    sec.payload = make_zip("dera_notes")
+    old = dp.update_dera_file("2025_07_notes.zip", tables="tag_notes")
+    path = old["tag_notes"]
+    (path.parent / "archive").write_text("occupied")
+    sec.listing = ["2025q3_notes.zip"]
+    with pytest.raises(FileExistsError):
+        dp.update_dera(tables="tag_notes")
+    assert path.is_file()
+
+
+def test_explicit_dataset_matches_selection(sec):
+    for selection in (
+        {"dataset": "unknown"},
+        {"dataset": "dera_notes", "files": NAME},
+        {"dataset": "dera", "tables": "sub_notes"},
+    ):
+        with pytest.raises(ValueError):
+            dp.update_dera(**selection)
+    assert not sec.requests

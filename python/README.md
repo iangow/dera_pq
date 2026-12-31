@@ -75,6 +75,13 @@ Last-Modified date on the GET takes precedence over the discovery HEAD.
   It downloads and converts missing or revised quarters and returns a
   frame of updates. The first run can download several gigabytes.
   `force=True` reconverts current quarters while still using the ZIP cache.
+* `update_dera_notes()` checks all notes periods and all eight tables.
+  It calls `update_dera(dataset="dera_notes")`. Use
+  `update_dera_notes(tables="num_notes")` for just one table.
+  After a successful listing update, Python moves the selected tables for
+  periods the SEC has retired to `dera_notes/archive/` and reports each
+  period. Pass `archive_orphans=False` to keep them in place. Specifying
+  `files` always leaves other periods alone.
 * Requests are sequential and paced. By default, each request allows
   ten attempts with jittered exponential backoff and support for
   `Retry-After`. HTTP 403 and 404 stop immediately. Use `max_tries=` to

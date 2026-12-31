@@ -440,6 +440,13 @@ def date_exprs(spec, types):
         raw = pl.col(name)
         if types[name] == "d":
             raw = raw.cast(pl.Int64, strict=False).cast(pl.String)
+            # Numeric conversion loses the leading zero in SEC dates such
+            # as 02020630. Restore it for seven digits, as R's ymd() does.
+            raw = (
+                pl.when(raw.str.len_bytes() == 7)
+                .then("0" + raw)
+                .otherwise(raw)
+            )
         else:
             raw = raw.str.replace_all(r"[-/]", "")
         dates[name] = raw.str.to_date("%Y%m%d", strict=False)

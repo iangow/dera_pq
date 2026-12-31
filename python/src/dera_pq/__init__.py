@@ -13,6 +13,7 @@ from .download import (
     download_dera_file,
     update_dera,
     update_dera_file,
+    update_dera_notes,
 )
 from .load import load_dera
 from .periods import check_dera, local_dera_periods
@@ -41,4 +42,5 @@ __all__ = [
     "scan_dera_zip",
     "update_dera",
     "update_dera_file",
+    "update_dera_notes",
 ]

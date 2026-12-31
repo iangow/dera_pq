@@ -99,7 +99,7 @@ def _type_frame(frame, spec, problems, table, filename, *, strict=False):
             problems.extend((invalid.arg_true() + 2).to_list())
     del frame
 
-    # Date conversion happens after readr has recorded parsing issues.
+    # Date conversion happens after the R reader records parsing issues.
     dates = date_exprs(spec, types)
     result = typed.with_columns(**dates)
     for name in dates:

@@ -35,6 +35,11 @@ In R, existing environment settings take precedence over .env.
   Use --force after a parser fix. Normal updates compare SEC revisions.
 - The default source zip maintains the shared full-ZIP cache. --source sec
   reads requested members, reusing matching ZIPs unless --no-cache is set.
+- dp.update_dera_notes() calls dp.update_dera(dataset="dera_notes") to
+  refresh every notes period. Pass tables="num_notes" for one table.
+  Listing-based notes updates archive selected tables for retired periods
+  and report the moves. Use archive_orphans=False to keep them in place.
+  Explicit files and single-ZIP CLI updates never retire other periods.
 - Use --archive on convert or update to save previous Parquet files under
   archive/ by SEC revision. Identical bytes reuse a copy. On download or
   update, --archive also keeps any replaced cached ZIP and sidecar.
