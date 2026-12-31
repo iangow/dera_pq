@@ -401,11 +401,11 @@ That query took **5.55 s**.
 
 ### Optional comparison with a local ZIP {#reading-directly-from-a-local-zip}
 
-You can skip this comparison and go straight to [question 6](#amazon).
-To try the same query without Parquet, we need a local copy of `2024q1_notes.zip`.
+How much faster is it to retrieve Marriott's note from Parquet than from the SEC's ZIP file?
+To find out, we'll run `marriott_policy()` again, this time reading `sub.tsv` and `txt.tsv` directly from a local copy of `2024q1_notes.zip`.
 
-If you don't already have the ZIP, run this line in a new cell.
-It downloads **591 MiB** in addition to the tables fetched above.
+If you don't already have the ZIP, the following line downloads another **591 MiB**.
+You can run it in a new cell or skip ahead to [question 6](#amazon).
 
 ```python
 dp.download_dera_file("2024q1_notes.zip");
