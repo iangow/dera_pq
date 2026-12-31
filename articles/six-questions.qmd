@@ -212,8 +212,12 @@ The text of the notes can wait until question 5.
 
 ```{python}
 notes = "2024q1_notes.zip"
-tables = ["sub_notes", "num_notes", "dim_notes"]
-dp.update_dera_file(notes, tables=tables, skip_existing=True, source="sec");
+dp.update_dera_file(
+    notes,
+    tables=["sub_notes", "num_notes", "dim_notes"],
+    skip_existing=True,
+    source="sec",
+);
 ```
 
 We'll need to find the 10-Ks filed by Delta, Marriott and Amazon.
