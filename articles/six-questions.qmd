@@ -210,14 +210,17 @@ For questions 4–6 we use the Financial Statement and Notes Data Set for the fi
 We'll start with the filings, numeric facts and dimensions.
 The text of the notes can wait until question 5.
 
+This time we'll use the default, `source="zip"`, so we can reuse the ZIP in questions 5 and 6.
+
 ```{python}
 dp.update_dera_file(
     "2024q1_notes.zip",
     tables=["sub_notes", "num_notes", "dim_notes"],
     skip_existing=True,
-    source="sec",
 );
 ```
+
+On one run with an empty cache and no Parquet files, `dp.update_dera_file()` took **12.85 s** to download the **591 MiB** ZIP and write the three Parquet files.
 
 We'll need to find the 10-Ks filed by Delta, Marriott and Amazon.
 We can use the same function for all three.
@@ -306,11 +309,11 @@ Here `dp.update_dera_file()` creates `txt_notes_2024q1.parquet` if we don't alre
 Polars scans the file when we call `.collect()`.
 
 ```{python}
-dp.update_dera_file(
-    "2024q1_notes.zip", tables="txt_notes", skip_existing=True, source="sec"
-)
+dp.update_dera_file("2024q1_notes.zip", tables="txt_notes", skip_existing=True)
 txt_notes = dp.load_dera("txt_notes", "2024q1")
 ```
+
+On the same run, `dp.update_dera_file()` took **1.41 s** to create the Parquet file from the ZIP cached in question 4.
 
 Putting the query in a function lets us run it on both the Parquet files and the original ZIP.
 We expect one matching fact and use `.item()` to get its text.
@@ -345,12 +348,12 @@ That query took **5.55 s**.
 
 ### Reading directly from a local ZIP
 
-If you already have `2024q1_notes.zip`, you can run the same query without creating any Parquet files.
+We can also run the same query directly on `2024q1_notes.zip` without using the Parquet files.
 `dp.scan_dera_zip()` looks in the working directory and then in the ZIP cache.
 With `streaming=True`, it reads both tables in batches without writing the extracted files to disk.
 
-The earlier calls with `source="sec"` don't save the full ZIP.
-If you need a copy to try this example, `dp.download_dera_file("2024q1_notes.zip")` will save it in the cache (591 MiB).
+If you already had the Parquet files, the earlier calls may have skipped the download.
+In that case, you can get the ZIP with `dp.download_dera_file("2024q1_notes.zip")`.
 
 ```python
 with dp.scan_dera_zip(
@@ -364,27 +367,31 @@ policy_zip == policy
 Polars retrieved the same 40,762 characters from the local ZIP in **1.17 s**.
 Even with the data still compressed, the query was nearly five times as fast as the pandas query on the extracted files.
 
-### How much time and memory did the query use? {#how-much-memory-did-the-query-use}
+### How much time, memory and disk space did we need? {#how-much-memory-did-the-query-use}
 
-The SEC notebook reads both files in full and merges them before filtering.
-For both pandas queries in the table, I first identified Marriott's 10-K in `sub.tsv` and then searched `txt.tsv` for the note.[^q5-times]
+For both pandas timings, I adapted the code in the SEC notebook.
+The notebook reads both files in full and merges them before filtering.
+I first identified Marriott's 10-K in `sub.tsv` and then searched `txt.tsv` for the note.[^q5-times]
 
-| How we read the data | Time | Peak memory |
-|:---|---:|---:|
-| pandas, all of `txt.tsv` at once | 6.25 s | 3.39 GiB |
-| pandas, 100,000 rows at a time | 5.55 s | 1.49 GiB |
-| Polars, local ZIP with `streaming=False` | 2.13 s | 1.46 GiB |
-| Polars, local ZIP with `streaming=True` | 1.17 s | 0.33 GiB |
-| Polars, Parquet files | 0.021 s | 0.23 GiB |
+| Method | Time | Peak RAM | Disk space[^q5-disk] |
+|:--------|---:|----:|----:|
+| pandas, whole file | 6.25 s | 3.39 GiB | 1.21 GiB |
+| pandas, in chunks | 5.55 s | 1.49 GiB | 1.21 GiB |
+| Polars, ZIP (default) | 2.13 s | 1.46 GiB | 0 GiB |
+| Polars, ZIP (streaming) | 1.17 s | 0.33 GiB | 0 GiB |
+| Polars, Parquet | 0.021 s | 0.23 GiB | 0.43 GiB |
 
 Reading `txt.tsv` in chunks with pandas reduced peak memory use by **56%** and saved less than a second.
 With Polars, streaming from the ZIP reduced peak memory use by **77%** and nearly halved the query time.
+The extracted files (`sub.tsv` and `txt.tsv`) took up nearly three times as much space as the corresponding Parquet files.
 
 Creating `txt_notes_2024q1.parquet` from the local ZIP with `dp.convert_dera_file()` took **1.15 s** and used **0.85 GiB** of memory at its peak.
 That's about as long as it took to run a single query on the ZIP.
 Once we have the Parquet file, we can run new queries without decompressing and parsing `txt.tsv` each time.
 
-[^q5-times]: These figures are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.
+[^q5-times]: Times and peak memory use are medians of three runs on one Mac with the ZIP already on disk. Query times exclude extracting the files for pandas and creating the Parquet files. I measured peak resident memory in a separate Python process for each run, including the interpreter and libraries.
+
+[^q5-disk]: I counted only the files we kept in addition to the 591 MiB ZIP. By default (`streaming=False`), `dp.scan_dera_zip()` extracts `sub.tsv` and `txt.tsv` (1.21 GiB in total) and deletes them when we leave the `with` block.
 
 ## 6. Which measures did Amazon define? {#amazon}
 
@@ -392,9 +399,7 @@ The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-da
 We start with the tags for monetary amounts, excluding headings.
 
 ```{python}
-dp.update_dera_file(
-    "2024q1_notes.zip", tables="tag_notes", skip_existing=True, source="sec"
-)
+dp.update_dera_file("2024q1_notes.zip", tables="tag_notes", skip_existing=True)
 tag_notes = dp.load_dera("tag_notes", "2024q1")
 
 custom = (
@@ -407,6 +412,8 @@ custom = (
     .select("version", "tag")
 )
 ```
+
+Preparing `tag_notes` from the same cached ZIP took **0.43 s**.
 
 For a custom tag, `version` is the accession number of the filing in which the company defined the tag.
 We join on both `version` and `tag` and keep facts without dimensions.
