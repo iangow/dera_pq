@@ -345,7 +345,7 @@ It then selects Marriott's summary of significant accounting policies.
 We need the filings (`sub_notes`) and the text of the notes (`txt_notes`).[^independent]
 `dp.update_dera_file()` creates a Parquet file for each missing table.
 
-[^independent]: Questions 5 and 6 each load the tables they need, so you can skip question 4. With no local files, you'll download 286 MiB for question 5 alone or 156 MiB for question 6 alone. If you run both, `skip_existing=True` lets question 6 reuse `sub_notes`, bringing the total to 441 MiB. These figures exclude the optional ZIP download.
+[^independent]: <span id="download-sizes">Questions 5 and 6</span> each load the tables they need, so you can skip question 4. With no local files, you'll download 286 MiB for question 5 alone or 156 MiB for question 6 alone. If you run both, `skip_existing=True` lets question 6 reuse `sub_notes`, bringing the total to 441 MiB. These figures exclude the optional ZIP download.
 
 ```{python}
 dp.update_dera_file(
@@ -467,8 +467,10 @@ dp.update_dera_file(
 ```
 
 With `sub_notes` and `num_notes` from question 4, I needed only `tag_notes`.
-Downloading **26 MiB** and writing the Parquet file took **0.96 s**.
+Downloading **26 MiB** and writing the Parquet file took **0.96 s**.[^amazon-download]
 If you downloaded the ZIP in question 5, `dera_pq` reads `tag_notes` from it instead.
+
+[^amazon-download]: If you start here with no local files, you'll download 156 MiB for all three tables. See the [note in question 5](#download-sizes) for the total if you run both questions.
 
 We start with the tags for monetary amounts, excluding headings.
 
