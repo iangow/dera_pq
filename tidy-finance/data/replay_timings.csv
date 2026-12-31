@@ -1,0 +1,3 @@
+reader,batches,method,archive_bytes,expanded_bytes,received,seconds,samples,rss,peak_disk,peak_allocated,peak_extracted,peak_cache,end_disk,end_allocated,end_cache,output
+client,3,replay,0,0,26500679690,307.848,6022,3342041088,12828523,12828672,0,0,12828523,12828672,0,12828523
+package,3,replay,0,0,26500679690,353.424,6907,2085814272,12828523,12828672,0,0,12828523,12828672,0,12828523

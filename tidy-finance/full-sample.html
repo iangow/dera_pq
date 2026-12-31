@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.11.9">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>4&nbsp; The full sample – From SEC filings to financial statements</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: 1.5em;}
+div.column{flex: auto;}
+@media screen {
+div.columns{gap: min(4vw, 1.5em);}
+div.column{overflow-x: auto;}
+}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./individual-tables.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/scrollable-regions/scrollable-regions.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-dark-447e42e69aaa9833c0ba1b986f430b20.css" rel="stylesheet" class="quarto-color-scheme quarto-color-alternate" id="quarto-text-highlighting-styles">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-63b5708e65d6cd79cd7618c58d0c21e7.css" rel="stylesheet" class="quarto-color-scheme-extra" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-f0f6f4f85708f7b457e66b07bc25607d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme" id="quarto-bootstrap" data-mode="light">
+<link href="site_libs/bootstrap/bootstrap-dark-4bc7bee0595189f774a3953ab39da596.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme quarto-color-alternate" id="quarto-bootstrap" data-mode="dark">
+<link href="site_libs/bootstrap/bootstrap-f0f6f4f85708f7b457e66b07bc25607d.min.css" rel="stylesheet" append-hash="true" class="quarto-color-scheme-extra" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+
+<link rel="stylesheet" href="book.css">
+</head>
+
+<body class="nav-sidebar docked quarto-light"><a id="quarto-skip-link" class="visually-hidden-focusable" href="#quarto-document-content">Skip to main content</a><script id="quarto-html-before-body" type="application/javascript">
+    const toggleBodyColorMode = (bsSheetEl) => {
+      const mode = bsSheetEl.getAttribute("data-mode");
+      const bodyEl = window.document.querySelector("body");
+      if (mode === "dark") {
+        bodyEl.classList.add("quarto-dark");
+        bodyEl.classList.remove("quarto-light");
+      } else {
+        bodyEl.classList.add("quarto-light");
+        bodyEl.classList.remove("quarto-dark");
+      }
+    }
+    const toggleBodyColorPrimary = () => {
+      const bsSheetEl = window.document.querySelector("link#quarto-bootstrap:not([rel=disabled-stylesheet])");
+      if (bsSheetEl) {
+        toggleBodyColorMode(bsSheetEl);
+      }
+    }
+    const setColorSchemeToggle = (alternate) => {
+      const toggles = window.document.querySelectorAll('.quarto-color-scheme-toggle');
+      for (let i=0; i < toggles.length; i++) {
+        const toggle = toggles[i];
+        if (toggle) {
+          toggle.setAttribute("aria-checked", alternate ? "true" : "false");
+          if (alternate) {
+            toggle.classList.add("alternate");
+          } else {
+            toggle.classList.remove("alternate");
+          }
+        }
+      }
+    };
+    const toggleColorMode = (alternate) => {
+      // Switch the stylesheets
+      const primaryStylesheets = window.document.querySelectorAll('link.quarto-color-scheme:not(.quarto-color-alternate)');
+      const alternateStylesheets = window.document.querySelectorAll('link.quarto-color-scheme.quarto-color-alternate');
+      manageTransitions('#quarto-margin-sidebar .nav-link', false);
+      if (alternate) {
+        // note: dark is layered on light, we don't disable primary!
+        enableStylesheet(alternateStylesheets);
+        for (const sheetNode of alternateStylesheets) {
+          if (sheetNode.id === "quarto-bootstrap") {
+            toggleBodyColorMode(sheetNode);
+          }
+        }
+      } else {
+        disableStylesheet(alternateStylesheets);
+        enableStylesheet(primaryStylesheets)
+        toggleBodyColorPrimary();
+      }
+      manageTransitions('#quarto-margin-sidebar .nav-link', true);
+      // Switch the toggles
+      setColorSchemeToggle(alternate)
+    }
+    // Hack to workaround the fact that safari doesn't
+    // properly recolor the scrollbar when toggling (#1455).
+    // Not run on load: stylesheets are set before first paint there, and
+    // scrolling would undo the scroll to a URL fragment (#14973).
+    // The one pixel nudge keeps the reader where they were.
+    const refreshSafariScrollbar = () => {
+      if (navigator.userAgent.indexOf('Safari') > 0 && navigator.userAgent.indexOf('Chrome') == -1) {
+        manageTransitions("body", false);
+        const scrollY = window.scrollY;
+        window.scrollTo(0, scrollY > 0 ? scrollY - 1 : 1);
+        setTimeout(() => {
+          window.scrollTo(0, scrollY);
+          manageTransitions("body", true);
+        }, 40);
+      }
+    }
+    const disableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        stylesheet.rel = 'disabled-stylesheet';
+      }
+    }
+    const enableStylesheet = (stylesheets) => {
+      for (let i=0; i < stylesheets.length; i++) {
+        const stylesheet = stylesheets[i];
+        if(stylesheet.rel !== 'stylesheet') { // for Chrome, which will still FOUC without this check
+          stylesheet.rel = 'stylesheet';
+        }
+      }
+    }
+    const manageTransitions = (selector, allowTransitions) => {
+      const els = window.document.querySelectorAll(selector);
+      for (let i=0; i < els.length; i++) {
+        const el = els[i];
+        if (allowTransitions) {
+          el.classList.remove('notransition');
+        } else {
+          el.classList.add('notransition');
+        }
+      }
+    }
+    const isFileUrl = () => {
+      return window.location.protocol === 'file:';
+    }
+    const hasAlternateSentinel = () => {
+      let styleSentinel = getColorSchemeSentinel();
+      if (styleSentinel !== null) {
+        return styleSentinel === "alternate";
+      } else {
+        return false;
+      }
+    }
+    const setStyleSentinel = (alternate) => {
+      const value = alternate ? "alternate" : "default";
+      if (!isFileUrl()) {
+        window.localStorage.setItem("quarto-color-scheme", value);
+      } else {
+        localAlternateSentinel = value;
+      }
+    }
+    const getColorSchemeSentinel = () => {
+      if (!isFileUrl()) {
+        const storageValue = window.localStorage.getItem("quarto-color-scheme");
+        return storageValue != null ? storageValue : localAlternateSentinel;
+      } else {
+        return localAlternateSentinel;
+      }
+    }
+    const toggleGiscusIfUsed = (isAlternate, darkModeDefault) => {
+      const baseTheme = document.querySelector('#giscus-base-theme')?.value ?? 'light';
+      const alternateTheme = document.querySelector('#giscus-alt-theme')?.value ?? 'dark';
+      let newTheme = '';
+      if(authorPrefersDark) {
+        newTheme = isAlternate ? baseTheme : alternateTheme;
+      } else {
+        newTheme = isAlternate ? alternateTheme : baseTheme;
+      }
+      const changeGiscusTheme = () => {
+        // From: https://github.com/giscus/giscus/issues/336
+        const sendMessage = (message) => {
+          const iframe = document.querySelector('iframe.giscus-frame');
+          if (!iframe) return;
+          iframe.contentWindow.postMessage({ giscus: message }, 'https://giscus.app');
+        }
+        sendMessage({
+          setConfig: {
+            theme: newTheme
+          }
+        });
+      }
+      const isGiscussLoaded = window.document.querySelector('iframe.giscus-frame') !== null;
+      if (isGiscussLoaded) {
+        changeGiscusTheme();
+      }
+    };
+    const authorPrefersDark = false;
+    const darkModeDefault = authorPrefersDark;
+      document.querySelector('link#quarto-text-highlighting-styles.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+      document.querySelector('link#quarto-bootstrap.quarto-color-scheme-extra').rel = 'disabled-stylesheet';
+    let localAlternateSentinel = darkModeDefault ? 'alternate' : 'default';
+    // Dark / light mode switch
+    window.quartoToggleColorScheme = () => {
+      // Read the current dark / light value
+      let toAlternate = !hasAlternateSentinel();
+      toggleColorMode(toAlternate);
+      refreshSafariScrollbar();
+      setStyleSentinel(toAlternate);
+      toggleGiscusIfUsed(toAlternate, darkModeDefault);
+      window.dispatchEvent(new Event('resize'));
+    };
+    // Switch to dark mode if need be
+    if (hasAlternateSentinel()) {
+      toggleColorMode(true);
+    } else {
+      toggleColorMode(false);
+    }
+  </script>
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav" aria-label="Toolbar">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="Breadcrumbs"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./full-sample.html"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The full sample</span></a></li></ol></nav>
+        <a class="flex-grow-1" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto" aria-label="Site">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">From SEC filings to financial statements</a> 
+        <div class="sidebar-tools-main">
+  <button type="button" role="switch" aria-checked="false" class="quarto-color-scheme-toggle quarto-navigation-tool  px-1" onclick="window.quartoToggleColorScheme(); return false;" title="Toggle dark mode" aria-label="Toggle dark mode"><i class="bi"></i></button>
+</div>
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">The comparison</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./tidy-finance.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">Tidy Finance</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./full-zips.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title"><code>dera_pq</code> with full ZIP downloads</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./individual-tables.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title"><code>dera_pq</code> with individual table downloads</span></span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./full-sample.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The full sample</span></span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" aria-labelledby="toc-title" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul class="collapse">
+  <li><a href="#results" id="toc-results" class="nav-link active" data-scroll-target="#results"><span class="header-section-number">4.1</span> Results</a></li>
+  <li><a href="#memory" id="toc-memory" class="nav-link" data-scroll-target="#memory"><span class="header-section-number">4.2</span> Where did RAM peak?</a></li>
+  <li><a href="#quotes" id="toc-quotes" class="nav-link" data-scroll-target="#quotes"><span class="header-section-number">4.3</span> Do stray quotes affect the result?</a></li>
+  <li><a href="#how-long-do-full-zips-take" id="toc-how-long-do-full-zips-take" class="nav-link" data-scroll-target="#how-long-do-full-zips-take"><span class="header-section-number">4.4</span> How long do full ZIPs take?</a></li>
+  <li><a href="#estimate" id="toc-estimate" class="nav-link" data-scroll-target="#estimate"><span class="header-section-number">4.5</span> Estimate the Tidy Finance download</a></li>
+  <li><a href="#reproduce-the-comparison" id="toc-reproduce-the-comparison" class="nav-link" data-scroll-target="#reproduce-the-comparison"><span class="header-section-number">4.6</span> Reproduce the comparison</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content" tabindex="-1">
+
+
+<header id="title-block-header" class="quarto-title-block default">
+<div class="quarto-title">
+<h1 class="title"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">The full sample</span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>Tidy Finance uses filings submitted from 2011 Q3 through 2026 Q3. That means 61 quarterly statement ZIPs and 69 notes ZIPs, with monthly notes starting in October 2025. We use four statement tables per quarter and three notes tables per period, or <strong>451 tables from 130 archives</strong>.</p>
+<section id="results" class="level2" data-number="4.1">
+<h2 data-number="4.1" class="anchored" data-anchor-id="results"><span class="header-section-number">4.1</span> Results</h2>
+<p>We ran the individual-table reader twice, first against a local HTTP server and then against the SEC. Both supplied the same 451 tables. <strong>All 46 columns matched Tidy Finance for all 90,130 firm-years</strong>, including data types and missing values after sorting by CIK and fiscal year. The final Parquet files were also identical byte for byte. The sample covers 13,735 companies and fiscal years 2011–2025.</p>
+<p>The table compares the <strong>live SEC run</strong> with the original Tidy Finance benchmark. We timed the individual-table reader from process launch through the final Parquet write and shutdown. For Tidy Finance we measured extraction and analysis from cached ZIPs and <a href="#estimate">estimated the initial download and verification</a>. Both used the same SEC revisions, ticker list, accounting code and 33 manual adjustments on the same Mac with four Polars threads. The individual-table reader processed companies in <a href="#memory">three groups</a> on 30 December 2026.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Measure</th>
+<th style="text-align: right;">Tidy Finance</th>
+<th style="text-align: right;">Individual tables</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Download and verification</td>
+<td style="text-align: right;">≈ 28.6 min</td>
+<td style="text-align: right;">Overlaps parsing</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Local ZIPs to final file</td>
+<td style="text-align: right;">6.6 min</td>
+<td style="text-align: right;">Included below</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Complete run</strong></td>
+<td style="text-align: right;"><strong>≈ 35.1 min</strong></td>
+<td style="text-align: right;"><strong>9.9 min</strong></td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Response bodies</td>
+<td style="text-align: right;">33.00 GB</td>
+<td style="text-align: right;">26.50 GB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Peak RAM</td>
+<td style="text-align: right;">4.62 GiB</td>
+<td style="text-align: right;">3.00 GiB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Peak disk</td>
+<td style="text-align: right;">37.57 GiB</td>
+<td style="text-align: right;">12.23 MiB</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Retained</td>
+<td style="text-align: right;">30.94 GiB</td>
+<td style="text-align: right;">12.23 MiB</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Final Parquet file</td>
+<td style="text-align: right;">12.23 MiB</td>
+<td style="text-align: right;">12.23 MiB</td>
+</tr>
+</tbody>
+</table>
+<p>The individual-table run used <code>dera_pq</code> commit <code>20f3a72</code> with the Rust field counter, Python 3.13.11 and Polars 2.2.0. The reader requested 451 tables in 581 successful range responses including the ZIP directories. It transferred <strong>19.7% fewer bytes</strong> than a complete download. It handled 84 records with irregular tabs and 24 fields with unmatched quotes.</p>
+<p>We sampled RAM and disk about every 50 milliseconds. Tidy Finance’s peak RAM covers the measured extraction and analysis run. Its disk figures include the complete ZIPs plus the measured working files. At peak disk use, temporary text files used 6.65 GiB. The filtered cache retained 196.8 MiB. Both methods exclude benchmark logs and shared reference data.</p>
+<p>Download the <a href="data/individual_timings.csv">individual-table measurements</a>, <a href="data/individual_transfers.csv">transfer logs</a> or <a href="data/full_timings.csv">original comparison</a>. In the new files, <code>ranges</code> identifies the live SEC run and <code>replay</code> identifies the local server. The logs record each ZIP directory and its selected members. The <code>elapsed</code> column includes parsing and filtering. The <code>read_seconds_sum</code> column adds time spent setting up and reading HTTP responses, including pacing. Concurrent reads overlap.</p>
+</section>
+<section id="memory" class="level2" data-number="4.2">
+<h2 data-number="4.2" class="anchored" data-anchor-id="memory"><span class="header-section-number">4.2</span> Where did RAM peak?</h2>
+<p>Both individual-table runs reached their highest RAM use <strong>after the final ZIP</strong>. The live run peaked at 3.00 GiB and the replay at 3.16 GiB. The local replay served the same compressed bytes over HTTP from this Mac. It excludes internet latency and retains the reader’s request pacing.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Interval</th>
+<th style="text-align: right;">Live SEC (s)</th>
+<th style="text-align: right;">Replay (s)</th>
+<th style="text-align: right;">Live peak (GiB)</th>
+<th style="text-align: right;">Replay peak (GiB)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Statements</td>
+<td style="text-align: right;">221.7</td>
+<td style="text-align: right;">73.4</td>
+<td style="text-align: right;">1.16</td>
+<td style="text-align: right;">1.16</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Notes</td>
+<td style="text-align: right;">359.3</td>
+<td style="text-align: right;">106.4</td>
+<td style="text-align: right;">1.37</td>
+<td style="text-align: right;">1.62</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Final calculations</td>
+<td style="text-align: right;">13.3</td>
+<td style="text-align: right;">13.2</td>
+<td style="text-align: right;">3.00</td>
+<td style="text-align: right;">3.16</td>
+</tr>
+</tbody>
+</table>
+<p>Time includes processing as well as transfer. The statements interval starts at process launch. The final interval starts when the reader finishes the last notes ZIP and includes the final Parquet write.</p>
+<p>The original live run kept all companies in one group. Peak RAM reached 4.88 GiB during the first minute and rose to 6.99 GiB during the final calculation and write. Polars can keep a short string as a reference into a much larger block. In a 2024 Q1 test, the selected cover-page data occupied an estimated 1.3 MiB, yet the strings referenced 399 MiB of buffers. These buffers can be shared.</p>
+<p>The current client stores selected rows as compressed Parquet in memory and processes three groups of companies in turn. Each company’s history stays together and each ZIP member is read once. We apply the 33 manual entries after combining the groups because the Tidy Finance code recalculates a working-capital residual for all firms when any entry is present.</p>
+<p>All three local replays used three groups. Each row below is a single run. CPU time counts work across threads. We did not record it in the earlier runs.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+<col style="width: 20%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Individual tables</th>
+<th style="text-align: right;">Wall (s)</th>
+<th style="text-align: right;">CPU (s)</th>
+<th style="text-align: right;">Peak RAM (GiB)</th>
+<th style="text-align: right;">Peak disk (MiB)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Live SEC, <code>20f3a72</code></td>
+<td style="text-align: right;">594.3</td>
+<td style="text-align: right;">377.3</td>
+<td style="text-align: right;">3.00</td>
+<td style="text-align: right;">12.23</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Local replay, <code>20f3a72</code></td>
+<td style="text-align: right;">193.0</td>
+<td style="text-align: right;">336.5</td>
+<td style="text-align: right;">3.16</td>
+<td style="text-align: right;">12.23</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Live SEC, original</td>
+<td style="text-align: right;">638.1</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">6.99</td>
+<td style="text-align: right;">35.95</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Local replay, original client</td>
+<td style="text-align: right;">307.8</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">3.11</td>
+<td style="text-align: right;">12.23</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Local replay, earlier package</td>
+<td style="text-align: right;">353.4</td>
+<td style="text-align: right;">—</td>
+<td style="text-align: right;">1.94</td>
+<td style="text-align: right;">12.23</td>
+</tr>
+</tbody>
+</table>
+<div class="ram">
+  <label for="memory-source">Peak RAM by interval</label>
+  <select id="memory-source">
+    <option>Live SEC</option>
+    <option>Local replay</option>
+  </select>
+  <div class="peaks" data-peak="130" aria-hidden="true"><i title="Live SEC · 2011q3.zip · 0.42 GiB · 3.3 s" style="height:13.24%"></i><i title="Live SEC · 2011q4.zip · 0.46 GiB · 7.7 s" style="height:14.66%"></i><i title="Live SEC · 2012q1.zip · 0.70 GiB · 13.1 s" style="height:22.11%"></i><i title="Live SEC · 2012q2.zip · 0.72 GiB · 17.1 s" style="height:22.78%"></i><i title="Live SEC · 2012q3.zip · 0.61 GiB · 20.4 s" style="height:19.31%"></i><i title="Live SEC · 2012q4.zip · 0.60 GiB · 23.2 s" style="height:19.03%"></i><i title="Live SEC · 2013q1.zip · 0.78 GiB · 27.6 s" style="height:24.75%"></i><i title="Live SEC · 2013q2.zip · 0.80 GiB · 30.8 s" style="height:25.26%"></i><i title="Live SEC · 2013q3.zip · 0.67 GiB · 33.9 s" style="height:21.10%"></i><i title="Live SEC · 2013q4.zip · 0.62 GiB · 38.8 s" style="height:19.51%"></i><i title="Live SEC · 2014q1.zip · 0.87 GiB · 42.0 s" style="height:27.55%"></i><i title="Live SEC · 2014q2.zip · 0.87 GiB · 45.1 s" style="height:27.63%"></i><i title="Live SEC · 2014q3.zip · 0.70 GiB · 48.1 s" style="height:22.15%"></i><i title="Live SEC · 2014q4.zip · 0.69 GiB · 51.2 s" style="height:21.69%"></i><i title="Live SEC · 2015q1.zip · 0.88 GiB · 54.0 s" style="height:27.79%"></i><i title="Live SEC · 2015q2.zip · 0.90 GiB · 60.1 s" style="height:28.40%"></i><i title="Live SEC · 2015q3.zip · 0.67 GiB · 63.8 s" style="height:21.10%"></i><i title="Live SEC · 2015q4.zip · 0.69 GiB · 67.2 s" style="height:21.82%"></i><i title="Live SEC · 2016q1.zip · 0.88 GiB · 70.8 s" style="height:27.80%"></i><i title="Live SEC · 2016q2.zip · 0.88 GiB · 74.5 s" style="height:27.86%"></i><i title="Live SEC · 2016q3.zip · 0.67 GiB · 77.2 s" style="height:21.13%"></i><i title="Live SEC · 2016q4.zip · 0.67 GiB · 80.0 s" style="height:21.04%"></i><i title="Live SEC · 2017q1.zip · 0.87 GiB · 83.4 s" style="height:27.61%"></i><i title="Live SEC · 2017q2.zip · 0.88 GiB · 86.6 s" style="height:27.87%"></i><i title="Live SEC · 2017q3.zip · 0.69 GiB · 90.4 s" style="height:21.80%"></i><i title="Live SEC · 2017q4.zip · 0.68 GiB · 93.4 s" style="height:21.37%"></i><i title="Live SEC · 2018q1.zip · 0.90 GiB · 96.6 s" style="height:28.55%"></i><i title="Live SEC · 2018q2.zip · 0.88 GiB · 100.0 s" style="height:27.66%"></i><i title="Live SEC · 2018q3.zip · 0.71 GiB · 103.1 s" style="height:22.45%"></i><i title="Live SEC · 2018q4.zip · 0.69 GiB · 106.4 s" style="height:21.92%"></i><i title="Live SEC · 2019q1.zip · 0.94 GiB · 109.2 s" style="height:29.79%"></i><i title="Live SEC · 2019q2.zip · 0.94 GiB · 112.5 s" style="height:29.77%"></i><i title="Live SEC · 2019q3.zip · 0.78 GiB · 115.7 s" style="height:24.53%"></i><i title="Live SEC · 2019q4.zip · 0.73 GiB · 118.9 s" style="height:23.10%"></i><i title="Live SEC · 2020q1.zip · 0.95 GiB · 122.2 s" style="height:30.15%"></i><i title="Live SEC · 2020q2.zip · 0.95 GiB · 125.7 s" style="height:29.98%"></i><i title="Live SEC · 2020q3.zip · 0.75 GiB · 128.7 s" style="height:23.70%"></i><i title="Live SEC · 2020q4.zip · 0.76 GiB · 131.8 s" style="height:23.86%"></i><i title="Live SEC · 2021q1.zip · 0.98 GiB · 136.4 s" style="height:30.98%"></i><i title="Live SEC · 2021q2.zip · 0.99 GiB · 140.2 s" style="height:31.23%"></i><i title="Live SEC · 2021q3.zip · 0.78 GiB · 147.9 s" style="height:24.79%"></i><i title="Live SEC · 2021q4.zip · 0.80 GiB · 151.1 s" style="height:25.29%"></i><i title="Live SEC · 2022q1.zip · 1.02 GiB · 154.2 s" style="height:32.24%"></i><i title="Live SEC · 2022q2.zip · 1.02 GiB · 157.7 s" style="height:32.36%"></i><i title="Live SEC · 2022q3.zip · 0.82 GiB · 161.2 s" style="height:25.76%"></i><i title="Live SEC · 2022q4.zip · 0.86 GiB · 164.7 s" style="height:27.22%"></i><i title="Live SEC · 2023q1.zip · 1.10 GiB · 168.1 s" style="height:34.65%"></i><i title="Live SEC · 2023q2.zip · 1.11 GiB · 171.7 s" style="height:35.17%"></i><i title="Live SEC · 2023q3.zip · 0.91 GiB · 175.0 s" style="height:28.87%"></i><i title="Live SEC · 2023q4.zip · 0.89 GiB · 178.9 s" style="height:28.12%"></i><i title="Live SEC · 2024q1.zip · 1.10 GiB · 182.7 s" style="height:34.61%"></i><i title="Live SEC · 2024q2.zip · 1.10 GiB · 187.0 s" style="height:34.82%"></i><i title="Live SEC · 2024q3.zip · 0.91 GiB · 190.1 s" style="height:28.78%"></i><i title="Live SEC · 2024q4.zip · 0.90 GiB · 196.4 s" style="height:28.44%"></i><i title="Live SEC · 2025q1.zip · 1.13 GiB · 200.6 s" style="height:35.82%"></i><i title="Live SEC · 2025q2.zip · 1.14 GiB · 203.6 s" style="height:35.96%"></i><i title="Live SEC · 2025q3.zip · 0.91 GiB · 207.2 s" style="height:28.72%"></i><i title="Live SEC · 2025q4.zip · 0.87 GiB · 211.0 s" style="height:27.42%"></i><i title="Live SEC · 2026q1.zip · 1.14 GiB · 215.5 s" style="height:36.08%"></i><i title="Live SEC · 2026q2.zip · 1.16 GiB · 218.7 s" style="height:36.54%"></i><i title="Live SEC · 2026q3.zip · 0.69 GiB · 221.7 s" style="height:21.95%"></i><i title="Live SEC · 2011q3_notes.zip · 0.75 GiB · 234.7 s" style="height:23.54%"></i><i title="Live SEC · 2011q4_notes.zip · 0.78 GiB · 239.5 s" style="height:24.55%"></i><i title="Live SEC · 2012q1_notes.zip · 0.91 GiB · 245.0 s" style="height:28.73%"></i><i title="Live SEC · 2012q2_notes.zip · 0.91 GiB · 250.3 s" style="height:28.91%"></i><i title="Live SEC · 2012q3_notes.zip · 1.02 GiB · 258.8 s" style="height:32.13%"></i><i title="Live SEC · 2012q4_notes.zip · 1.06 GiB · 266.2 s" style="height:33.47%"></i><i title="Live SEC · 2013q1_notes.zip · 1.20 GiB · 275.1 s" style="height:37.90%"></i><i title="Live SEC · 2013q2_notes.zip · 1.17 GiB · 281.6 s" style="height:36.91%"></i><i title="Live SEC · 2013q3_notes.zip · 1.15 GiB · 288.9 s" style="height:36.29%"></i><i title="Live SEC · 2013q4_notes.zip · 1.14 GiB · 298.8 s" style="height:36.13%"></i><i title="Live SEC · 2014q1_notes.zip · 1.17 GiB · 307.3 s" style="height:36.84%"></i><i title="Live SEC · 2014q2_notes.zip · 0.96 GiB · 313.4 s" style="height:30.40%"></i><i title="Live SEC · 2014q3_notes.zip · 1.07 GiB · 317.4 s" style="height:33.87%"></i><i title="Live SEC · 2014q4_notes.zip · 1.16 GiB · 322.9 s" style="height:36.76%"></i><i title="Live SEC · 2015q1_notes.zip · 1.15 GiB · 328.3 s" style="height:36.37%"></i><i title="Live SEC · 2015q2_notes.zip · 0.87 GiB · 333.7 s" style="height:27.61%"></i><i title="Live SEC · 2015q3_notes.zip · 0.85 GiB · 340.3 s" style="height:26.90%"></i><i title="Live SEC · 2015q4_notes.zip · 0.89 GiB · 345.1 s" style="height:28.22%"></i><i title="Live SEC · 2016q1_notes.zip · 0.94 GiB · 352.3 s" style="height:29.76%"></i><i title="Live SEC · 2016q2_notes.zip · 0.94 GiB · 359.1 s" style="height:29.83%"></i><i title="Live SEC · 2016q3_notes.zip · 0.88 GiB · 363.1 s" style="height:27.72%"></i><i title="Live SEC · 2016q4_notes.zip · 0.85 GiB · 367.1 s" style="height:26.77%"></i><i title="Live SEC · 2017q1_notes.zip · 0.79 GiB · 372.6 s" style="height:25.10%"></i><i title="Live SEC · 2017q2_notes.zip · 0.72 GiB · 377.2 s" style="height:22.63%"></i><i title="Live SEC · 2017q3_notes.zip · 0.68 GiB · 381.0 s" style="height:21.53%"></i><i title="Live SEC · 2017q4_notes.zip · 0.70 GiB · 385.1 s" style="height:22.18%"></i><i title="Live SEC · 2018q1_notes.zip · 0.76 GiB · 390.2 s" style="height:24.00%"></i><i title="Live SEC · 2018q2_notes.zip · 0.77 GiB · 394.4 s" style="height:24.25%"></i><i title="Live SEC · 2018q3_notes.zip · 0.74 GiB · 398.0 s" style="height:23.35%"></i><i title="Live SEC · 2018q4_notes.zip · 0.71 GiB · 401.9 s" style="height:22.37%"></i><i title="Live SEC · 2019q1_notes.zip · 0.78 GiB · 407.4 s" style="height:24.78%"></i><i title="Live SEC · 2019q2_notes.zip · 0.80 GiB · 411.5 s" style="height:25.30%"></i><i title="Live SEC · 2019q3_notes.zip · 0.79 GiB · 415.1 s" style="height:24.85%"></i><i title="Live SEC · 2019q4_notes.zip · 0.80 GiB · 418.9 s" style="height:25.18%"></i><i title="Live SEC · 2020q1_notes.zip · 0.84 GiB · 423.9 s" style="height:26.63%"></i><i title="Live SEC · 2020q2_notes.zip · 0.87 GiB · 428.2 s" style="height:27.43%"></i><i title="Live SEC · 2020q3_notes.zip · 0.86 GiB · 432.0 s" style="height:27.04%"></i><i title="Live SEC · 2020q4_notes.zip · 1.01 GiB · 436.7 s" style="height:31.88%"></i><i title="Live SEC · 2021q1_notes.zip · 1.27 GiB · 445.2 s" style="height:40.27%"></i><i title="Live SEC · 2021q2_notes.zip · 1.26 GiB · 449.6 s" style="height:39.67%"></i><i title="Live SEC · 2021q3_notes.zip · 1.04 GiB · 455.4 s" style="height:32.76%"></i><i title="Live SEC · 2021q4_notes.zip · 1.16 GiB · 462.6 s" style="height:36.57%"></i><i title="Live SEC · 2022q1_notes.zip · 1.36 GiB · 469.0 s" style="height:43.06%"></i><i title="Live SEC · 2022q2_notes.zip · 1.35 GiB · 476.0 s" style="height:42.75%"></i><i title="Live SEC · 2022q3_notes.zip · 1.18 GiB · 480.4 s" style="height:37.43%"></i><i title="Live SEC · 2022q4_notes.zip · 1.16 GiB · 484.9 s" style="height:36.66%"></i><i title="Live SEC · 2023q1_notes.zip · 1.37 GiB · 491.1 s" style="height:43.34%"></i><i title="Live SEC · 2023q2_notes.zip · 1.36 GiB · 496.5 s" style="height:42.98%"></i><i title="Live SEC · 2023q3_notes.zip · 1.23 GiB · 502.7 s" style="height:38.89%"></i><i title="Live SEC · 2023q4_notes.zip · 1.24 GiB · 507.4 s" style="height:39.03%"></i><i title="Live SEC · 2024q1_notes.zip · 1.26 GiB · 513.2 s" style="height:39.79%"></i><i title="Live SEC · 2024q2_notes.zip · 1.28 GiB · 518.6 s" style="height:40.46%"></i><i title="Live SEC · 2024q3_notes.zip · 1.14 GiB · 522.9 s" style="height:35.90%"></i><i title="Live SEC · 2024q4_notes.zip · 1.13 GiB · 527.6 s" style="height:35.60%"></i><i title="Live SEC · 2025q1_notes.zip · 1.30 GiB · 534.1 s" style="height:41.23%"></i><i title="Live SEC · 2025q2_notes.zip · 1.32 GiB · 539.2 s" style="height:41.86%"></i><i title="Live SEC · 2025q3_notes.zip · 1.13 GiB · 545.1 s" style="height:35.82%"></i><i title="Live SEC · 2025_10_notes.zip · 1.11 GiB · 547.1 s" style="height:34.94%"></i><i title="Live SEC · 2025_11_notes.zip · 0.95 GiB · 550.8 s" style="height:30.03%"></i><i title="Live SEC · 2025_12_notes.zip · 0.91 GiB · 553.2 s" style="height:28.68%"></i><i title="Live SEC · 2026_01_notes.zip · 0.58 GiB · 555.0 s" style="height:18.45%"></i><i title="Live SEC · 2026_02_notes.zip · 0.91 GiB · 559.1 s" style="height:28.61%"></i><i title="Live SEC · 2026_03_notes.zip · 0.89 GiB · 562.8 s" style="height:28.16%"></i><i title="Live SEC · 2026_04_notes.zip · 0.83 GiB · 566.2 s" style="height:26.26%"></i><i title="Live SEC · 2026_05_notes.zip · 0.89 GiB · 570.0 s" style="height:28.15%"></i><i title="Live SEC · 2026_06_notes.zip · 0.87 GiB · 572.4 s" style="height:27.50%"></i><i title="Live SEC · 2026_07_notes.zip · 0.65 GiB · 575.0 s" style="height:20.56%"></i><i title="Live SEC · 2026_08_notes.zip · 0.91 GiB · 578.9 s" style="height:28.62%"></i><i title="Live SEC · 2026_09_notes.zip · 0.90 GiB · 581.0 s" style="height:28.29%"></i><i title="Live SEC · Final calculations · 3.00 GiB · 594.3 s" style="height:94.87%"></i></div><div class="peaks" data-peak="130" aria-hidden="true" hidden=""><i title="Local replay · 2011q3.zip · 0.45 GiB · 1.3 s" style="height:14.09%"></i><i title="Local replay · 2011q4.zip · 0.48 GiB · 2.4 s" style="height:15.15%"></i><i title="Local replay · 2012q1.zip · 0.72 GiB · 3.5 s" style="height:22.71%"></i><i title="Local replay · 2012q2.zip · 0.75 GiB · 4.7 s" style="height:23.85%"></i><i title="Local replay · 2012q3.zip · 0.64 GiB · 5.8 s" style="height:20.26%"></i><i title="Local replay · 2012q4.zip · 0.64 GiB · 7.0 s" style="height:20.30%"></i><i title="Local replay · 2013q1.zip · 0.80 GiB · 8.2 s" style="height:25.31%"></i><i title="Local replay · 2013q2.zip · 0.80 GiB · 9.4 s" style="height:25.17%"></i><i title="Local replay · 2013q3.zip · 0.69 GiB · 10.6 s" style="height:21.94%"></i><i title="Local replay · 2013q4.zip · 0.66 GiB · 11.7 s" style="height:20.79%"></i><i title="Local replay · 2014q1.zip · 0.89 GiB · 13.0 s" style="height:28.08%"></i><i title="Local replay · 2014q2.zip · 0.88 GiB · 14.2 s" style="height:27.88%"></i><i title="Local replay · 2014q3.zip · 0.75 GiB · 15.3 s" style="height:23.85%"></i><i title="Local replay · 2014q4.zip · 0.67 GiB · 16.5 s" style="height:21.16%"></i><i title="Local replay · 2015q1.zip · 0.86 GiB · 17.7 s" style="height:27.20%"></i><i title="Local replay · 2015q2.zip · 0.88 GiB · 18.9 s" style="height:27.84%"></i><i title="Local replay · 2015q3.zip · 0.75 GiB · 20.0 s" style="height:23.69%"></i><i title="Local replay · 2015q4.zip · 0.64 GiB · 21.1 s" style="height:20.28%"></i><i title="Local replay · 2016q1.zip · 0.86 GiB · 22.4 s" style="height:27.27%"></i><i title="Local replay · 2016q2.zip · 0.89 GiB · 23.5 s" style="height:28.24%"></i><i title="Local replay · 2016q3.zip · 0.76 GiB · 24.6 s" style="height:24.07%"></i><i title="Local replay · 2016q4.zip · 0.65 GiB · 25.7 s" style="height:20.61%"></i><i title="Local replay · 2017q1.zip · 0.87 GiB · 26.9 s" style="height:27.61%"></i><i title="Local replay · 2017q2.zip · 0.87 GiB · 28.1 s" style="height:27.53%"></i><i title="Local replay · 2017q3.zip · 0.77 GiB · 29.2 s" style="height:24.26%"></i><i title="Local replay · 2017q4.zip · 0.67 GiB · 30.3 s" style="height:21.11%"></i><i title="Local replay · 2018q1.zip · 0.88 GiB · 31.4 s" style="height:27.85%"></i><i title="Local replay · 2018q2.zip · 0.88 GiB · 32.6 s" style="height:27.76%"></i><i title="Local replay · 2018q3.zip · 0.79 GiB · 33.8 s" style="height:24.93%"></i><i title="Local replay · 2018q4.zip · 0.68 GiB · 34.8 s" style="height:21.36%"></i><i title="Local replay · 2019q1.zip · 0.90 GiB · 36.0 s" style="height:28.48%"></i><i title="Local replay · 2019q2.zip · 0.93 GiB · 37.3 s" style="height:29.29%"></i><i title="Local replay · 2019q3.zip · 0.82 GiB · 38.4 s" style="height:25.90%"></i><i title="Local replay · 2019q4.zip · 0.74 GiB · 39.6 s" style="height:23.30%"></i><i title="Local replay · 2020q1.zip · 0.94 GiB · 40.8 s" style="height:29.63%"></i><i title="Local replay · 2020q2.zip · 0.94 GiB · 42.0 s" style="height:29.86%"></i><i title="Local replay · 2020q3.zip · 0.80 GiB · 43.1 s" style="height:25.31%"></i><i title="Local replay · 2020q4.zip · 0.74 GiB · 44.3 s" style="height:23.40%"></i><i title="Local replay · 2021q1.zip · 0.94 GiB · 45.5 s" style="height:29.64%"></i><i title="Local replay · 2021q2.zip · 0.95 GiB · 46.7 s" style="height:30.01%"></i><i title="Local replay · 2021q3.zip · 0.81 GiB · 47.9 s" style="height:25.53%"></i><i title="Local replay · 2021q4.zip · 0.79 GiB · 49.0 s" style="height:24.86%"></i><i title="Local replay · 2022q1.zip · 1.00 GiB · 50.3 s" style="height:31.46%"></i><i title="Local replay · 2022q2.zip · 1.01 GiB · 51.5 s" style="height:31.78%"></i><i title="Local replay · 2022q3.zip · 0.85 GiB · 52.7 s" style="height:26.79%"></i><i title="Local replay · 2022q4.zip · 0.88 GiB · 54.0 s" style="height:27.71%"></i><i title="Local replay · 2023q1.zip · 1.10 GiB · 55.3 s" style="height:34.67%"></i><i title="Local replay · 2023q2.zip · 1.09 GiB · 56.6 s" style="height:34.54%"></i><i title="Local replay · 2023q3.zip · 0.92 GiB · 57.9 s" style="height:29.20%"></i><i title="Local replay · 2023q4.zip · 0.90 GiB · 59.2 s" style="height:28.45%"></i><i title="Local replay · 2024q1.zip · 1.09 GiB · 60.5 s" style="height:34.59%"></i><i title="Local replay · 2024q2.zip · 1.10 GiB · 61.8 s" style="height:34.75%"></i><i title="Local replay · 2024q3.zip · 0.98 GiB · 63.1 s" style="height:31.00%"></i><i title="Local replay · 2024q4.zip · 0.92 GiB · 64.4 s" style="height:29.02%"></i><i title="Local replay · 2025q1.zip · 1.13 GiB · 65.8 s" style="height:35.66%"></i><i title="Local replay · 2025q2.zip · 1.14 GiB · 67.0 s" style="height:35.93%"></i><i title="Local replay · 2025q3.zip · 0.93 GiB · 68.4 s" style="height:29.24%"></i><i title="Local replay · 2025q4.zip · 0.90 GiB · 69.6 s" style="height:28.28%"></i><i title="Local replay · 2026q1.zip · 1.16 GiB · 70.8 s" style="height:36.58%"></i><i title="Local replay · 2026q2.zip · 1.16 GiB · 72.1 s" style="height:36.63%"></i><i title="Local replay · 2026q3.zip · 0.84 GiB · 73.4 s" style="height:26.49%"></i><i title="Local replay · 2011q3_notes.zip · 0.76 GiB · 74.6 s" style="height:23.98%"></i><i title="Local replay · 2011q4_notes.zip · 0.87 GiB · 75.8 s" style="height:27.60%"></i><i title="Local replay · 2012q1_notes.zip · 0.98 GiB · 77.3 s" style="height:31.09%"></i><i title="Local replay · 2012q2_notes.zip · 0.98 GiB · 78.7 s" style="height:30.95%"></i><i title="Local replay · 2012q3_notes.zip · 0.97 GiB · 80.3 s" style="height:30.72%"></i><i title="Local replay · 2012q4_notes.zip · 1.05 GiB · 81.9 s" style="height:33.06%"></i><i title="Local replay · 2013q1_notes.zip · 1.14 GiB · 83.6 s" style="height:35.98%"></i><i title="Local replay · 2013q2_notes.zip · 1.11 GiB · 85.3 s" style="height:35.07%"></i><i title="Local replay · 2013q3_notes.zip · 1.02 GiB · 87.0 s" style="height:32.29%"></i><i title="Local replay · 2013q4_notes.zip · 1.07 GiB · 88.8 s" style="height:33.69%"></i><i title="Local replay · 2014q1_notes.zip · 1.04 GiB · 90.6 s" style="height:32.99%"></i><i title="Local replay · 2014q2_notes.zip · 0.96 GiB · 92.2 s" style="height:30.34%"></i><i title="Local replay · 2014q3_notes.zip · 1.01 GiB · 93.7 s" style="height:31.83%"></i><i title="Local replay · 2014q4_notes.zip · 1.00 GiB · 95.2 s" style="height:31.68%"></i><i title="Local replay · 2015q1_notes.zip · 1.08 GiB · 97.0 s" style="height:34.24%"></i><i title="Local replay · 2015q2_notes.zip · 1.14 GiB · 98.5 s" style="height:36.04%"></i><i title="Local replay · 2015q3_notes.zip · 1.15 GiB · 100.0 s" style="height:36.31%"></i><i title="Local replay · 2015q4_notes.zip · 1.22 GiB · 101.6 s" style="height:38.70%"></i><i title="Local replay · 2016q1_notes.zip · 1.28 GiB · 103.5 s" style="height:40.57%"></i><i title="Local replay · 2016q2_notes.zip · 1.26 GiB · 104.9 s" style="height:39.97%"></i><i title="Local replay · 2016q3_notes.zip · 1.22 GiB · 106.4 s" style="height:38.57%"></i><i title="Local replay · 2016q4_notes.zip · 1.24 GiB · 107.8 s" style="height:39.25%"></i><i title="Local replay · 2017q1_notes.zip · 1.26 GiB · 109.6 s" style="height:39.80%"></i><i title="Local replay · 2017q2_notes.zip · 1.26 GiB · 111.1 s" style="height:39.80%"></i><i title="Local replay · 2017q3_notes.zip · 1.23 GiB · 112.4 s" style="height:38.97%"></i><i title="Local replay · 2017q4_notes.zip · 1.21 GiB · 113.9 s" style="height:38.24%"></i><i title="Local replay · 2018q1_notes.zip · 1.26 GiB · 115.7 s" style="height:39.92%"></i><i title="Local replay · 2018q2_notes.zip · 1.27 GiB · 117.2 s" style="height:40.08%"></i><i title="Local replay · 2018q3_notes.zip · 1.26 GiB · 118.7 s" style="height:39.70%"></i><i title="Local replay · 2018q4_notes.zip · 1.23 GiB · 120.1 s" style="height:39.01%"></i><i title="Local replay · 2019q1_notes.zip · 1.28 GiB · 121.9 s" style="height:40.47%"></i><i title="Local replay · 2019q2_notes.zip · 1.31 GiB · 123.5 s" style="height:41.25%"></i><i title="Local replay · 2019q3_notes.zip · 1.32 GiB · 124.9 s" style="height:41.56%"></i><i title="Local replay · 2019q4_notes.zip · 1.30 GiB · 126.4 s" style="height:41.01%"></i><i title="Local replay · 2020q1_notes.zip · 1.33 GiB · 128.1 s" style="height:42.01%"></i><i title="Local replay · 2020q2_notes.zip · 1.29 GiB · 129.7 s" style="height:40.68%"></i><i title="Local replay · 2020q3_notes.zip · 1.12 GiB · 131.1 s" style="height:35.32%"></i><i title="Local replay · 2020q4_notes.zip · 1.28 GiB · 132.7 s" style="height:40.31%"></i><i title="Local replay · 2021q1_notes.zip · 1.49 GiB · 135.0 s" style="height:47.06%"></i><i title="Local replay · 2021q2_notes.zip · 1.49 GiB · 136.7 s" style="height:46.99%"></i><i title="Local replay · 2021q3_notes.zip · 1.29 GiB · 138.4 s" style="height:40.83%"></i><i title="Local replay · 2021q4_notes.zip · 1.34 GiB · 140.2 s" style="height:42.27%"></i><i title="Local replay · 2022q1_notes.zip · 1.47 GiB · 142.3 s" style="height:46.38%"></i><i title="Local replay · 2022q2_notes.zip · 1.44 GiB · 144.1 s" style="height:45.64%"></i><i title="Local replay · 2022q3_notes.zip · 1.44 GiB · 145.6 s" style="height:45.64%"></i><i title="Local replay · 2022q4_notes.zip · 1.44 GiB · 147.3 s" style="height:45.64%"></i><i title="Local replay · 2023q1_notes.zip · 1.60 GiB · 149.4 s" style="height:50.63%"></i><i title="Local replay · 2023q2_notes.zip · 1.62 GiB · 151.3 s" style="height:51.13%"></i><i title="Local replay · 2023q3_notes.zip · 1.46 GiB · 153.1 s" style="height:46.23%"></i><i title="Local replay · 2023q4_notes.zip · 1.48 GiB · 154.8 s" style="height:46.85%"></i><i title="Local replay · 2024q1_notes.zip · 1.61 GiB · 156.8 s" style="height:50.87%"></i><i title="Local replay · 2024q2_notes.zip · 1.57 GiB · 158.5 s" style="height:49.76%"></i><i title="Local replay · 2024q3_notes.zip · 1.52 GiB · 160.0 s" style="height:47.90%"></i><i title="Local replay · 2024q4_notes.zip · 1.48 GiB · 161.6 s" style="height:46.67%"></i><i title="Local replay · 2025q1_notes.zip · 1.59 GiB · 163.7 s" style="height:50.31%"></i><i title="Local replay · 2025q2_notes.zip · 1.60 GiB · 165.4 s" style="height:50.57%"></i><i title="Local replay · 2025q3_notes.zip · 1.55 GiB · 167.0 s" style="height:48.83%"></i><i title="Local replay · 2025_10_notes.zip · 1.50 GiB · 167.9 s" style="height:47.52%"></i><i title="Local replay · 2025_11_notes.zip · 1.32 GiB · 169.2 s" style="height:41.77%"></i><i title="Local replay · 2025_12_notes.zip · 1.30 GiB · 170.0 s" style="height:41.20%"></i><i title="Local replay · 2026_01_notes.zip · 1.15 GiB · 170.7 s" style="height:36.46%"></i><i title="Local replay · 2026_02_notes.zip · 1.11 GiB · 172.1 s" style="height:34.98%"></i><i title="Local replay · 2026_03_notes.zip · 1.12 GiB · 173.4 s" style="height:35.25%"></i><i title="Local replay · 2026_04_notes.zip · 1.05 GiB · 174.5 s" style="height:33.21%"></i><i title="Local replay · 2026_05_notes.zip · 1.07 GiB · 175.8 s" style="height:33.81%"></i><i title="Local replay · 2026_06_notes.zip · 1.06 GiB · 176.6 s" style="height:33.34%"></i><i title="Local replay · 2026_07_notes.zip · 0.97 GiB · 177.5 s" style="height:30.66%"></i><i title="Local replay · 2026_08_notes.zip · 1.09 GiB · 179.0 s" style="height:34.49%"></i><i title="Local replay · 2026_09_notes.zip · 1.09 GiB · 179.8 s" style="height:34.51%"></i><i title="Local replay · Final calculations · 3.16 GiB · 193.0 s" style="height:100.00%"></i></div>
+  <input id="interval" aria-label="Source interval" type="range" min="0" max="130">
+  <div class="scale"><span>61 statements</span><span>69 notes</span><span>Final</span></div>
+  <output for="interval memory-source" id="reading" aria-live="polite"></output>
+  <small>Each series opens at its peak. Choose a bar or move the slider to inspect an interval.</small>
+</div>
+<script>
+(() => {
+  const panel = document.querySelector('.ram');
+  const range = panel.querySelector('#interval');
+  const source = panel.querySelector('#memory-source');
+  const series = panel.querySelectorAll('.peaks');
+  function show(i) {
+    const bars = series[source.selectedIndex].children;
+    range.value = i;
+    Array.from(bars).forEach((bar, j) => bar.classList.toggle('chosen', i === j));
+    panel.querySelector('#reading').textContent = bars[i].title;
+    range.setAttribute('aria-valuetext', bars[i].title);
+  }
+  function select() {
+    series.forEach((s, j) => s.hidden = j !== source.selectedIndex);
+    show(+series[source.selectedIndex].dataset.peak);
+  }
+  series.forEach(s => Array.from(s.children).forEach(
+    (bar, i) => bar.addEventListener('click', () => show(i))
+  ));
+  range.addEventListener('input', () => show(+range.value));
+  source.addEventListener('change', select);
+  select();
+})();
+</script>
+<p>The chart uses the same scale for both new runs. Each interval ends when the reader finishes a ZIP, so its peak can include previously retained data and work between ZIPs. Equal bar widths represent intervals of different lengths. The last bar covers the accounting calculations and final write.</p>
+<p>The <a href="data/individual_memory.csv">interval peaks</a> cover both runs. We also kept the <a href="data/individual_downloads.csv">original live log</a>, <a href="data/replay_timings.csv">earlier replays</a> and <a href="data/memory_by_source.csv">earlier package memory profile</a>. The two live runs used different grouping and parsing strategies, and network conditions can vary. Their timing difference cannot isolate the effect of Rust.</p>
+</section>
+<section id="quotes" class="level2" data-number="4.3">
+<h2 data-number="4.3" class="anchored" data-anchor-id="quotes"><span class="header-section-number">4.3</span> Do stray quotes affect the result?</h2>
+<p>Sometimes. The effect depends on which records follow the quote.</p>
+<section id="an-example-that-makes-no-difference" class="level3" data-number="4.3.1">
+<h3 data-number="4.3.1" class="anchored" data-anchor-id="an-example-that-makes-no-difference"><span class="header-section-number">4.3.1</span> An example that makes no difference</h3>
+<p>In the 2015 Q1 notes, line 34,870 of <code>txt.tsv</code> contains <code>"LIBOR</code> with no closing quote. Tidy Finance reads it literally. The example never uses the tag <code>DebtInstrumentDescriptionOfVariableRateBasis</code>. An early version of our streaming reader merged 163 later rows into this field, and the record-count check stopped the run. All 26 records with tags of interest in the affected block still had the same accession, tag and value.</p>
+<p>The revised reader protects the opening quote before parsing that block. All 6,419 accession and tag pairs then agree with Tidy Finance. The reported times exclude the interrupted attempt.</p>
+<p>The local ZIP and direct SEC readers share the same repairs and <a href="./full-zips.html#validation">streaming checks</a>.</p>
+<p>For this quarter we checked the local ZIP reader, the individual-table reader and the existing Parquet files against Tidy Finance. All 58,973 selected numeric facts and 7,027 cover-page items agreed after treating share counts as numbers. We sorted the share classes before summing them to keep floating-point addition in the same order.</p>
+</section>
+<section id="an-example-that-changes-the-data" class="level3" data-number="4.3.2">
+<h3 data-number="4.3.2" class="anchored" data-anchor-id="an-example-that-changes-the-data"><span class="header-section-number">4.3.2</span> An example that changes the data</h3>
+<p>We also ran the same accounting code on a previously built local Parquet repository. Although the SEC modification dates match, the older files report zero parsing problems for four tables where a quoted field swallowed subsequent records. Counting embedded newlines explains the gap between SEC lines and Parquet rows in each case.</p>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+<col style="width: 25%">
+</colgroup>
+<thead>
+<tr class="header">
+<th style="text-align: left;">Filing quarter</th>
+<th style="text-align: left;">Table</th>
+<th style="text-align: right;">SEC records</th>
+<th style="text-align: right;">Rows merged into earlier fields</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">2014 Q1</td>
+<td style="text-align: left;"><code>num_notes</code></td>
+<td style="text-align: right;">8,045,718</td>
+<td style="text-align: right;">608,129</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2016 Q2</td>
+<td style="text-align: left;"><code>num_notes</code></td>
+<td style="text-align: right;">4,989,124</td>
+<td style="text-align: right;">289,237</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">2017 Q2</td>
+<td style="text-align: left;"><code>num_notes</code></td>
+<td style="text-align: right;">4,845,766</td>
+<td style="text-align: right;">23,194</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">2017 Q2</td>
+<td style="text-align: left;"><code>txt_notes</code></td>
+<td style="text-align: right;">484,085</td>
+<td style="text-align: right;">633</td>
+</tr>
+</tbody>
+</table>
+<p>We reproduced the failure in the earlier R reader using 206 records from the 2017 Q2 text table. It returned 65 records and reported no parsing problems. Without a reported problem, the reader skipped its fallback to literal quotes. In 2015 Q1 extra tabs triggered that fallback, protecting the rows following <code>"LIBOR</code> as well.</p>
+<p>The 2014 Q1 case illustrates the effect on a calculation. The blog selects 54,258 numeric facts for that quarter. The older tables supply only 47,921. Across all periods, the earlier output has the same keys but differs in <strong>462 cells across 208 firm-years</strong>. These include 148 numeric values and 314 entries describing assumed zeros or items from the notes.</p>
+<p>We rebuilt the four tables with Python’s <code>dp.convert_dera_file()</code> in a temporary directory. The rebuilt tables recover all <strong>921,193 merged records</strong>. We used the other 447 files unchanged for the <a href="#check-an-existing-parquet-repository">separate audit</a>. <strong>All 462 differences disappeared.</strong> The rebuilt result matched Tidy Finance in every column. The existing repository was left intact.</p>
+<p>The corrected R reader now detects fields containing merged lines and retries with literal quotes. It recovered all 206 records in the example. It also preserves large whole amounts written with trailing decimal zeros. We compared the four rebuilt R tables with Python, including the direct SEC updater on local replay. All 18,364,693 rows agreed, including types, order, missing values and the SEC revision. Older files need an explicit rebuild because the SEC revision did not change.</p>
+</section>
+<section id="rebuild" class="level3" data-number="4.3.3">
+<h3 data-number="4.3.3" class="anchored" data-anchor-id="rebuild"><span class="header-section-number">4.3.3</span> How many files need rebuilding?</h3>
+<p>The four files above explain the discrepancies in this replication. A wider check found more merged records, including some in fields that never enter the calculation. We searched every text column in the five notes tables for which R can retry with literal quotes. The local repository contained 79 periods, giving 395 files.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Table</th>
+<th style="text-align: right;">Files affected</th>
+<th style="text-align: right;">Records lost</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;"><code>num_notes</code></td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">1,088,688</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>pre_notes</code></td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">6,983,620</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><code>tag_notes</code></td>
+<td style="text-align: right;">13</td>
+<td style="text-align: right;">1,162,951</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;"><code>txt_notes</code></td>
+<td style="text-align: right;">7</td>
+<td style="text-align: right;">23,729</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;"><strong>Total across 27 periods</strong></td>
+<td style="text-align: right;"><strong>43</strong></td>
+<td style="text-align: right;"><strong>9,258,988</strong></td>
+</tr>
+</tbody>
+</table>
+<p>For every file in the <a href="data/merged_records.csv">rebuild list</a>, we compared the original Parquet row count with physical records in the same SEC revision. The gap always equalled the number of embedded newlines. The streaming reader recovered the expected row count in every case. This check addresses lost records. We compared the values across languages separately for the four files above and two further tables, <code>pre_notes</code> and <code>tag_notes</code> for 2018 Q1.</p>
+<p>We used cached archives for 42 files. For the remaining 2009 Q4 <code>tag_notes</code> file we requested the ZIP directory and <code>tag.tsv</code> directly from the SEC. The 686,445 bytes received confirmed 11,102 rows in the source and 11,077 rows in the older file. These checks are outside the benchmark timings.</p>
+</section>
+</section>
+<section id="how-long-do-full-zips-take" class="level2" data-number="4.4">
+<h2 data-number="4.4" class="anchored" data-anchor-id="how-long-do-full-zips-take"><span class="header-section-number">4.4</span> How long do full ZIPs take?</h2>
+<p>The complete ZIPs occupy 33.00 GB. Their contents would occupy 208.38 GB if we unpacked everything at once. Tidy Finance processes a few ZIPs at a time, so the actual peak is much lower.</p>
+<p>We <a href="data/zip_downloads.csv">recorded each ZIP</a> while building a separate cache on an external drive with two workers. Of 130 files, 35 came from verified local copies and 95 from live SEC downloads. Those 95 supplied 27.78 GB. The entire cache build took about 384 seconds including verification and copies. File times overlap.</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th style="text-align: left;">Source</th>
+<th style="text-align: right;">Files</th>
+<th style="text-align: right;">GB</th>
+<th style="text-align: right;">Median seconds per file</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td style="text-align: left;">Statements, network</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">2.69</td>
+<td style="text-align: right;">2.40</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Statements, reused</td>
+<td style="text-align: right;">29</td>
+<td style="text-align: right;">2.94</td>
+<td style="text-align: right;">0.90</td>
+</tr>
+<tr class="odd">
+<td style="text-align: left;">Notes, network</td>
+<td style="text-align: right;">63</td>
+<td style="text-align: right;">25.10</td>
+<td style="text-align: right;">9.42</td>
+</tr>
+<tr class="even">
+<td style="text-align: left;">Notes, reused</td>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">2.27</td>
+<td style="text-align: right;">2.11</td>
+</tr>
+</tbody>
+</table>
+<p>A ZIP’s <code>elapsed_s</code> covers the complete operation for that file. For network downloads, <code>write_interval_s</code> measures the interval from creation of the cache lock to the last ZIP write. The following interval, <code>verify_interval_s</code>, runs to the metadata write and includes integrity checks. Both use filesystem timestamps and include local work.</p>
+</section>
+<section id="estimate" class="level2" data-number="4.5">
+<h2 data-number="4.5" class="anchored" data-anchor-id="estimate"><span class="header-section-number">4.5</span> Estimate the Tidy Finance download</h2>
+<p>The <a href="https://github.com/tidy-finance/blog/blob/d7711cd5c6bd26b787efc0cd2906e1651969cda4/posts/sec-financial-statements/download_sec_files.sh">original script</a> fetches the ZIPs sequentially with <code>curl</code>. We estimate this step to avoid downloading all the data again. Our two-worker cache build used <code>dera_pq</code> and reused local files, so it gives a different timing.</p>
+<p>For a single downloader we use a working rate of 49.3 MB/s. At that rate the transfers take about 11.1 minutes. Testing the archives adds an estimated 15.2 minutes. We also allow 130 seconds for the script’s pauses.</p>
+<div class="scenario" data-size="33000.339474" data-fixed="1044.4031357785248" data-analysis="394.414" data-rate="49.3">
+  <label for="speed">Assumed transfer speed</label>
+  <output id="rate" for="speed">49.3 MB/s</output>
+  <input id="speed" type="range" min="5" max="150" step="0.1" value="49.3">
+  <div class="scale"><span>5 MB/s</span><span>150 MB/s</span></div>
+  <p aria-live="polite">Estimated Tidy Finance download and verification
+  <strong id="step1">28.6 min</strong>
+  <br>Estimated time through final Parquet
+  <strong id="complete">35.1 min</strong></p>
+  <button type="button" id="reset-rate">Reset speed</button>
+</div>
+<script>
+(() => {
+  const panel = document.querySelector('.scenario');
+  const speed = panel.querySelector('#speed');
+  function update() {
+    const seconds = +panel.dataset.size / +speed.value + +panel.dataset.fixed;
+    panel.querySelector('#rate').textContent = (+speed.value).toFixed(1) + ' MB/s';
+    panel.querySelector('#step1').textContent = (seconds / 60).toFixed(1) + ' min';
+    panel.querySelector('#complete').textContent =
+      ((seconds + +panel.dataset.analysis) / 60).toFixed(1) + ' min';
+  }
+  speed.addEventListener('input', update);
+  panel.querySelector('#reset-rate').addEventListener('click', () => {
+    speed.value = panel.dataset.rate;
+    update();
+  });
+  update();
+})();
+</script>
+<p>The starting rate divides downloaded bytes by the sum of observed write intervals after allowing for the package’s 0.15-second GET delay. It approximates one transfer at a time. Competing downloads, the server, local storage and differences between <code>curl</code> and Python all affect the rate. The slider changes only the assumed Tidy Finance transfer speed. The measured live run stays fixed.</p>
+<p>We scale <a href="data/download_timings.csv">the median <code>unzip -tq</code> time</a> on the 2024 Q1 ZIPs by the ratio of uncompressed data volumes. The script also waits one second after each successful transfer. The estimate assumes no retries and excludes the shared ticker file.</p>
+</section>
+<section id="reproduce-the-comparison" class="level2" data-number="4.6">
+<h2 data-number="4.6" class="anchored" data-anchor-id="reproduce-the-comparison"><span class="header-section-number">4.6</span> Reproduce the comparison</h2>
+<p>From <code>dera_pq_test</code>, set <code>ZIP_ROOT</code> to the parent of the <code>dera</code> and <code>dera_notes</code> directories containing the 130 ZIPs and their revision files. Use a fresh output folder for each run. The recorded individual-table runs used the adjacent <code>dera_pq</code> checkout at <code>20f3a72</code>. Follow the <a href="./index.html#reproduce-the-comparison">build instructions</a> and confirm that <code>uv run --locked dera-pq doctor --json</code> reports <code>rust</code> for <code>field_counter</code>. The benchmark uses four Polars threads. Run <code>export OMP_NUM_THREADS=4</code> before starting the benchmarks.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center collapsed" data-bs-toggle="collapse" data-bs-target=".callout-1-contents" aria-controls="callout-1" aria-expanded="false" aria-label="Toggle callout">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>Fill a separate ZIP cache
+</div>
+<div class="callout-btn-toggle d-inline-block border-0 py-1 ps-1 pe-0 float-end"><i class="callout-toggle"></i></div>
+</div>
+<div id="callout-1" class="callout-1-contents callout-collapse collapse">
+<div class="callout-body-container callout-body">
+<p>If the ZIPs are missing, choose a separate directory on a volume with room for 33 GB of archives and the working files. Set <code>SEC_USER_AGENT</code> in <code>.env</code>. To fetch the files with <code>dera_pq</code>, you can run the following from the project root. The printed times include revision checks and ZIP verification. An existing file may be reused, so these times depend on the starting cache.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> time <span class="im">import</span> perf_counter</span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> dera_pq <span class="im">as</span> dp</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> full_sample <span class="im">import</span> manifest</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>root <span class="op">=</span> Path(<span class="st">"results/zips"</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> source <span class="kw">in</span> manifest():</span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>    started <span class="op">=</span> perf_counter()</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> dp.download_dera_file(</span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>        source[<span class="st">"file"</span>], cache<span class="op">=</span>root <span class="op">/</span> source[<span class="st">"dataset"</span>], archive<span class="op">=</span><span class="va">True</span></span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a>    )</span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(path.name, <span class="bu">round</span>(perf_counter() <span class="op">-</span> started, <span class="dv">2</span>), flush<span class="op">=</span><span class="va">True</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>With this directory, run <code>export ZIP_ROOT=results/zips</code> before the shell commands below. Both benchmarks check the recorded revisions.</p>
+</div>
+</div>
+</div>
+<section id="run-the-original-program" class="level3" data-number="4.6.1">
+<h3 data-number="4.6.1" class="anchored" data-anchor-id="run-the-original-program"><span class="header-section-number">4.6.1</span> Run the original program</h3>
+<p>The original program starts with an empty filtered cache. It uses the complete ZIPs from the separate cache and makes no network requests.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run <span class="at">--no-sync</span> <span class="at">--with</span> psutil==7.2.2 python full_sample.py <span class="dt">\</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--tidy</span> <span class="st">"</span><span class="va">$ZIP_ROOT</span><span class="st">"</span> <span class="at">--out</span> results/tidy</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="build-the-data-from-individual-tables" class="level3" data-number="4.6.2">
+<h3 data-number="4.6.2" class="anchored" data-anchor-id="build-the-data-from-individual-tables"><span class="header-section-number">4.6.2</span> Build the data from individual tables</h3>
+<p>The next command uses <code>SEC_USER_AGENT</code> and transfers about 26.5 GB directly from the SEC. Rendering this book reads the saved observations and leaves the full data untouched.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run <span class="at">--no-sync</span> <span class="at">--with</span> psutil==7.2.2 python full_sample.py <span class="dt">\</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--live</span> <span class="at">--batches</span> 3 <span class="at">--out</span> results/individual <span class="dt">\</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">--reference</span> results/tidy/client/financial_statements.parquet</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>The client calls <code>dp.scan_dera_sec()</code> to verify each revision against <code>sources.csv</code> and requests that revision for every member. The reader checks every block, parses regular records with Polars and retries ambiguous blocks with Arrow. It requests the selected members directly even if the full ZIP is cached locally.</p>
+<p>Both methods write <code>client/financial_statements.parquet</code> in their respective output directories. The checks cover firm-year and accession keys, fiscal years, forms, currency and all 33 adjustments. The second command also compares each column with the first run after sorting by CIK and fiscal year. To compare the files themselves on macOS or Linux, run</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="fu">cmp</span> results/tidy/client/financial_statements.parquet <span class="dt">\</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a>    results/individual/client/financial_statements.parquet</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="replay-the-same-requests-locally" class="level3" data-number="4.6.3">
+<h3 data-number="4.6.3" class="anchored" data-anchor-id="replay-the-same-requests-locally"><span class="header-section-number">4.6.3</span> Replay the same requests locally</h3>
+<p>To measure the individual-table reader without contacting the SEC, serve the ZIP cache over loopback. Both runs use the three-group default.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="ex">uv</span> run <span class="at">--no-sync</span> <span class="at">--with</span> psutil==7.2.2 python full_sample.py <span class="dt">\</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--replay</span> <span class="st">"</span><span class="va">$ZIP_ROOT</span><span class="st">"</span> <span class="at">--batches</span> 3 <span class="at">--out</span> results/replay <span class="dt">\</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">--reference</span> results/tidy/client/financial_statements.parquet</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p>Each output directory includes <code>measurements.csv</code> with the process totals, <code>profile.csv</code> with the sampled RAM and disk usage, <code>memory_by_source.csv</code> with the peaks in the chart, and <code>individual_downloads.csv</code> with transfer times and ZIP completion times.</p>
+</section>
+<section id="check-an-existing-parquet-repository" class="level3" data-number="4.6.4">
+<h3 data-number="4.6.4" class="anchored" data-anchor-id="check-an-existing-parquet-repository"><span class="header-section-number">4.6.4</span> Check an existing Parquet repository</h3>
+<p>This optional diagnostic uses the earlier full output from <code>prepare.py</code> and <code>DATA_DIR</code>. It verifies the revisions, rebuilds the four suspect tables in a temporary directory and reuses the other 447 tables through symbolic links. The existing repository and previous output stay intact.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode sh code-with-copy"><code class="sourceCode bash"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="va">POLARS_MAX_THREADS</span><span class="op">=</span>4 <span class="ex">uv</span> run <span class="at">--locked</span> python audit_notes.py <span class="dt">\</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a>    <span class="at">--zip-root</span> <span class="st">"</span><span class="va">$ZIP_ROOT</span><span class="st">"</span> <span class="at">--previous</span> financial_statements.parquet <span class="dt">\</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a>    <span class="at">--reference</span> results/tidy/client/financial_statements.parquet</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+
+
+</section>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    // Ensure there is a toggle, if there isn't float one in the top right
+    if (window.document.querySelector('.quarto-color-scheme-toggle') === null) {
+      const toggle = window.document.createElement('button');
+      toggle.type = "button";
+      toggle.setAttribute("role", "switch");
+      toggle.setAttribute("aria-checked", "false");
+      toggle.classList.add('top-right');
+      toggle.classList.add('quarto-color-scheme-toggle');
+      toggle.setAttribute("aria-label", "Toggle dark mode");
+      toggle.onclick = function() { try { window.quartoToggleColorScheme(); } catch {} return false; };
+      const i = window.document.createElement("i");
+      i.classList.add('bi');
+      toggle.appendChild(i);
+      // Put the toggle in a landmark of its own, so that landmark navigation
+      // can reach it.
+      //
+      // The container is always a fresh direct child of body, and the toggle is
+      // never moved into page furniture that the theme or the author controls.
+      // The toggle is positioned against the page, so any ancestor that
+      // establishes a containing block captures it: a positioned element or a
+      // grid for position: absolute, and transform, filter, will-change or
+      // contain for position: fixed. A direct child of body has none of these
+      // to inherit, and the shift when one appears is silent and visual.
+      //
+      // ARIA says a document should have at most one banner, and axe reports a
+      // duplicate whether or not the banners carry distinct labels. So use a
+      // header when the page has no banner yet, and a named region otherwise.
+      //
+      // A header is a banner wherever it sits, unless it is inside sectioning
+      // content, so this cannot just look at the children of body: a custom
+      // page layout wraps the title block header in a plain div. An explicit
+      // role="banner" always counts.
+      const sectioning = 'article, aside, main, nav, section, [role="article"], [role="complementary"], [role="main"], [role="navigation"], [role="region"]';
+      const hasBanner = Array.from(
+        window.document.querySelectorAll('header:not([role]), [role="banner"]')
+      ).some(function(el) {
+        return el.hasAttribute("role") || el.closest(sectioning) === null;
+      });
+      const container = window.document.createElement(hasBanner ? "div" : "header");
+      if (hasBanner) {
+        container.setAttribute("role", "region");
+        container.setAttribute("aria-label", "Toggle dark mode");
+      }
+      container.classList.add('quarto-color-scheme-toggle-container');
+      container.appendChild(toggle);
+      window.document.body.appendChild(container);
+    }
+    setColorSchemeToggle(hasAlternateSentinel())
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      const newWindowLabel = "(opens in a new tab)";
+      const newWindowNoteId = "quarto-ext-newwindow-label";
+      // Links reference one hidden label through aria-describedby, so the
+      // announcement never changes their accessible name.
+      var describeNewWindow = (link) => {
+        if (!window.document.getElementById(newWindowNoteId)) {
+          var newWindowNote = window.document.createElement("span");
+          newWindowNote.id = newWindowNoteId;
+          newWindowNote.hidden = true;
+          newWindowNote.textContent = newWindowLabel;
+          window.document.body.appendChild(newWindowNote);
+        }
+        var describedBy = (link.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+        if (!describedBy.includes(newWindowNoteId)) {
+          describedBy.push(newWindowNoteId);
+          link.setAttribute("aria-describedby", describedBy.join(" "));
+        }
+      }
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+      window.quartoDecorateExternalLinks = function (root) {
+     var links = (root || window.document).querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+            describeNewWindow(link);
+          if (!link.classList.contains('no-external-icon')) {
+          }
+        }
+      }
+      };
+      window.quartoDecorateExternalLinks(window.document);
+    // Esc closes the popup (WCAG 1.4.13) and focus leaving both trigger and
+    // popup closes it (WCAG 2.4.11); tippy handles neither for interactive popups.
+    const hideOnEscAndFocusOut = {
+      name: 'hideOnEscAndFocusOut',
+      defaultValue: true,
+      fn(instance) {
+        const dismiss = () => {
+          // A show scheduled by the trigger delay would otherwise reopen it
+          instance.clearDelayTimeouts();
+          instance.hide();
+        };
+        const onKeyDown = (event) => {
+          if (event.key !== 'Escape') {
+            return;
+          }
+          // Keep Esc from also reaching page handlers (e.g. reveal.js overview),
+          // except an open reveal.js slide menu, which Esc should close too.
+          // The menu handles keys only when its keyboard option is on.
+          const menuHandlesEsc = window.Reveal?.getPlugin?.('menu')?.isOpen() &&
+            window.Reveal.getConfig().menu?.keyboard !== false;
+          if (!menuHandlesEsc) {
+            event.stopPropagation();
+          }
+          if (instance.popper.contains(window.document.activeElement)) {
+            // Disabled while refocusing so the focus trigger does not reopen it
+            instance.disable();
+            instance.reference.focus();
+            instance.enable();
+          }
+          dismiss();
+        };
+        const onFocusOut = (event) => {
+          const target = event.relatedTarget;
+          if (target && !instance.reference.contains(target) &&
+              !instance.popper.contains(target)) {
+            dismiss();
+          }
+        };
+        // On the trigger too: a click trigger (code-annotations: select) has no
+        // blur handling. Attached for the instance's lifetime so leaving the
+        // trigger also cancels a show still pending on the trigger delay.
+        instance.reference.addEventListener('focusout', onFocusOut);
+        return {
+          onShow() {
+            window.document.addEventListener('keydown', onKeyDown, true);
+            instance.popper.addEventListener('focusout', onFocusOut);
+          },
+          onHide() {
+            window.document.removeEventListener('keydown', onKeyDown, true);
+            instance.popper.removeEventListener('focusout', onFocusOut);
+          },
+          onDestroy() {
+            instance.reference.removeEventListener('focusout', onFocusOut);
+          },
+        };
+      },
+    };
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+        plugins: [hideOnEscAndFocusOut],
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          // Each band is positioned against its own containing block, which is
+          // not the offsetParent of the lines, so place it from client rects.
+          const placeBand = (band, firstEl, lastEl, codeBlock) => {
+            const container = band.offsetParent;
+            if (container === null) {
+              return;
+            }
+            const containerRect = container.getBoundingClientRect();
+            // Reveal.js scales slides with a transform, so convert client
+            // pixels back to the CSS pixels of the container.
+            const scale = containerRect.height / container.offsetHeight || 1;
+            const firstRect = firstEl.getBoundingClientRect();
+            const lastRect = lastEl.getBoundingClientRect();
+            const top = (firstRect.top - containerRect.top) / scale - container.clientTop + container.scrollTop;
+            const height = (lastRect.bottom - firstRect.top) / scale;
+            band.style.top = top - 2 + "px";
+            band.style.height = height + 4 + "px";
+            if (codeBlock) {
+              // Without the copy button wrapper, the containing block is wider
+              // than the code block, so span the code block explicitly.
+              const blockRect = codeBlock.getBoundingClientRect();
+              band.style.left = (blockRect.left - containerRect.left) / scale - container.clientLeft + container.scrollLeft + "px";
+              band.style.width = blockRect.width / scale + "px";
+            }
+          };
+          if (lineIds.length > 0) {
+            const el = window.document.getElementById(lineIds[0]);
+            const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+            const parent = el.parentElement.parentElement;
+            // cook up a div (if necessary) and position it
+            let div = window.document.getElementById("code-annotation-line-highlight");
+            if (div === null) {
+              div = window.document.createElement("div");
+              div.setAttribute("id", "code-annotation-line-highlight");
+              div.style.position = 'absolute';
+              parent.appendChild(div);
+            }
+            placeBand(div, el, lastEl, parent.closest("div.sourceCode") || parent);
+            let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+            if (gutterDiv === null) {
+              gutterDiv = window.document.createElement("div");
+              gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+              gutterDiv.style.position = 'absolute';
+              const codeCell = window.document.getElementById(targetCell);
+              const gutter = codeCell.querySelector('.code-annotation-gutter');
+              gutter.appendChild(gutterDiv);
+            }
+            placeBand(gutterDiv, el, lastEl);
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+  <script type="application/javascript">
+  window.quartoScrollableRegionsLabels = {"code":"Scrollable code","output":"Scrollable output"};
+  </script>
+<nav class="page-navigation" aria-label="Page">
+  <div class="nav-page nav-page-previous">
+      <a href="./individual-tables.html" class="pagination-link" aria-label="`dera_pq` with individual table downloads">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title"><code>dera_pq</code> with individual table downloads</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+  </div>
+</nav>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>Financial statements and notes</p>
+</div>   
+    <div class="nav-footer-center">
+      &nbsp;
+    </div>
+    <div class="nav-footer-right">
+<p>SEC DERA</p>
+</div>
+  </div>
+</footer>
+
+
+
+
+</body></html>

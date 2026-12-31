@@ -1,0 +1,292 @@
+[
+  {
+    "objectID": "index.html",
+    "href": "index.html",
+    "title": "From SEC filings to financial statements",
+    "section": "",
+    "text": "The comparison\nHow much time, RAM and disk space does it take to build a panel of annual financial statements? We reproduce Christoph Scheuch’s Tidy Finance example using the same accounting code with three different ways to read SEC data.\nEach run starts with an empty client cache and ends with the same 3,940 firm-years and 46 columns. We start with filings submitted in 2024 Q1 and then extend the comparison to the full sample.\nThe biggest difference is what has to fit on disk while the calculation runs. Tidy Finance extracts large text files and deletes them after use. Full ZIPs keep the source archives for future work. Individual tables leave only the answer and require another transfer for a fresh calculation.",
+    "crumbs": [
+      "The comparison"
+    ]
+  },
+  {
+    "objectID": "index.html#what-counts",
+    "href": "index.html#what-counts",
+    "title": "From SEC filings to financial statements",
+    "section": "What counts",
+    "text": "What counts\n\nElapsed time runs from the first download through the final Parquet write. A local server sends the original SEC bytes, so these timings exclude internet latency. Both downloaders retain their pacing and ZIP integrity checks.\nCPU time adds user and system time across the client thread and its child processes. Parallel work can use several CPU seconds in one second of wall time. The local server and resource sampler are excluded.\nPeak RAM is the largest observed sum of resident memory across the client and its descendants. Shared pages can count more than once.\nPeak disk is the largest combined size of files present at one time. Retained includes everything left when the client exits, before benchmark cleanup. Both measures include temporary directories, caches and output. The original files on the server, pre-existing ticker list and manual adjustments are outside the measurement.\nTransferred counts HTTP response bodies. One MiB is 1,048,576 bytes.\n\nWe timed three runs, then repeated them to measure RAM and disk about every 20 milliseconds. Brief peaks may fall between samples. The disk tables use file lengths. The raw observations also include allocated blocks. All three methods used four Polars threads. The streaming readers also decompress up to one block ahead per member. Each method ran once in each position. The operating system’s file cache stayed in place.\nBoth dera_pq methods include all streaming checks inside the timer. All timed and profiled outputs matched the fresh Tidy Finance reference by CIK and fiscal year, including data types and values.\nStarting one-minute load ranged from 3.63 to 7.28 on this 14-core Mac. During the last Tidy Finance run the Mac swapped out 18,092 pages. The paired measurements on local ZIPs isolate the effect of the Rust helper.",
+    "crumbs": [
+      "The comparison"
+    ]
+  },
+  {
+    "objectID": "index.html#reproduce-the-comparison",
+    "href": "index.html#reproduce-the-comparison",
+    "title": "From SEC filings to financial statements",
+    "section": "Reproduce the comparison",
+    "text": "Reproduce the comparison\nThe book is a client of the adjacent dera_pq/python checkout. From dera_pq_test, use uv sync --locked and set RAW_DATA_DIR to the shared ZIP cache in .env. The initial fetch.py --benchmark command uses SEC_USER_AGENT to obtain any missing inputs. The benchmark commands then use the local server. On a new checkout, run book/readings.py once to create the initial tables before Quarto indexes the chapters.\nTo reproduce the accelerated runs from an editable checkout, build the helper once with Rust and Cargo installed. Run the following commands from dera_pq_test.\n(cd ../dera_pq/python && uv run --locked --with maturin maturin develop --release --locked --skip-install)\nuv run --locked dera-pq doctor --json\nCheck that field_counter is rust. The Python fallback supports the same queries. Rendering the book from saved results works without Rust.\nuv run --locked python fetch.py --benchmark\nuv run --locked python book/readings.py\nexport OMP_NUM_THREADS=4\nuv run --locked python benchmark.py --rust --reps 6\nuv run --locked python benchmark.py --zip-to-final --reps 6\nuv run --locked python http_benchmark.py\nuv run --no-sync --with psutil==7.2.2 python profile_http.py\nquarto render book\nDownload the timings or the resource measurements. Rendering reads these results and checks the local 2024 Q1 source revisions. It does not rerun the benchmarks. We kept the timings and resource measurements before adding Rust, and the timings and resource measurements from the last runs with optional checks disabled, along with the timings and resource measurements from the previous reader.",
+    "crumbs": [
+      "The comparison"
+    ]
+  },
+  {
+    "objectID": "tidy-finance.html",
+    "href": "tidy-finance.html",
+    "title": "1  Tidy Finance",
+    "section": "",
+    "text": "1.1 What the first run does\nThe original program uses two kinds of cache. One keeps each SEC ZIP. The other keeps just the rows and columns needed for this particular analysis.\nThe six files contain filings, statement facts, presentation lines, tags, note facts and cover-page items. They make subsequent runs of the same analysis inexpensive. A different analysis may need rows that the program discarded.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Tidy Finance</span>"
+    ]
+  },
+  {
+    "objectID": "tidy-finance.html#what-the-first-run-does",
+    "href": "tidy-finance.html#what-the-first-run-does",
+    "title": "1  Tidy Finance",
+    "section": "",
+    "text": "The download script fetches both ZIPs with curl. It tests each archive with unzip -tq before promoting the partial file and waits a second between downloads.\nThe Python program extracts selected members into temporary directories. Polars scans the tab-separated files, keeps the relevant filings and facts, and writes six smaller Parquet files.\nThe program reads those six files, selects firm-years, calculates the accounting items and writes one final file.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Tidy Finance</span>"
+    ]
+  },
+  {
+    "objectID": "tidy-finance.html#where-the-space-goes",
+    "href": "tidy-finance.html#where-the-space-goes",
+    "title": "1  Tidy Finance",
+    "section": "1.2 Where the space goes",
+    "text": "1.2 Where the space goes\n\n\n\nClient files\nAt peak (MiB)\nAt finish (MiB)\n\n\n\n\nZIPs\n709.324\n709.324\n\n\nExtracted text\n2,588.058\n0.000\n\n\nFiltered Parquet cache\n10.196\n10.387\n\n\nFinal Parquet file\n0.000\n0.603\n\n\nTotal\n3,307.579\n720.315\n\n\n\nThe peak occurs while reading cover pages. The numeric notes file, num.tsv, and the text notes file, txt.tsv, occupy 2,588 MiB together. The program has already used num.tsv to collect accounting facts. It extracts it again to find shares outstanding and lease information.\nThe temporary files disappear after use. Looking at the directory only after the program exits would miss most of the space needed to run it.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Tidy Finance</span>"
+    ]
+  },
+  {
+    "objectID": "tidy-finance.html#why-the-first-run-takes-longer",
+    "href": "tidy-finance.html#why-the-first-run-takes-longer",
+    "title": "1  Tidy Finance",
+    "section": "1.3 Why the first run takes longer",
+    "text": "1.3 Why the first run takes longer\nA separate download test attributed a median 20.4 seconds to the system unzip integrity test for the two local ZIPs. This is a measurement on this Mac. A different unzip implementation can change the comparison.\nWhen both archives are already on disk, the relevant comparison starts at extraction and ends at the final write. Each run below starts with an empty filtered cache.\n\n\n\nLocal ZIPs\nWall (s)\nRange (s)\nCPU (s)\nPeak RAM (MiB)\n\n\n\n\nTidy Finance\n4.902\n4.719–5.285\n8.635\n2,401\n\n\nFull ZIPs\n2.988\n2.913–3.179\n8.410\n1,861\n\n\n\nWe ran six pairs, alternating which method went first. The table shows medians and the range of wall times. All 12 outputs matched exactly. Peak RAM is the largest resident memory reported by the operating system for each run.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Tidy Finance</span>"
+    ]
+  },
+  {
+    "objectID": "tidy-finance.html#how-much-cpu-time-did-each-method-use",
+    "href": "tidy-finance.html#how-much-cpu-time-did-each-method-use",
+    "title": "1  Tidy Finance",
+    "section": "1.4 How much CPU time did each method use?",
+    "text": "1.4 How much CPU time did each method use?\nWall time measures how long we waited. CPU time adds up work across threads. The streaming reader used the Rust field counter and finished sooner in all six pairs. Median wall time was 39% shorter and median CPU time was 3% lower. The median ratio of CPU to wall time was 2.83 for streaming and 1.76 for Tidy Finance. Both used four Polars workers. Streaming also overlaps decompression with parsing.\n\n\n\n\n\n\nNoteSee all 12 runs in execution order\n\n\n\n\n\nWall and CPU times are in seconds. Load is the one-minute system load average when a run started. The last two columns count pages swapped in and out and pages compressed in memory across the whole Mac. Each page is 16 KiB. The CSV also gives user and system CPU time and load averages at both ends of each run.\n\n\n\nTrial\nMethod\nWall\nCPU\nLoad\nSwap in / out\nCompressed\n\n\n\n\n1\nTidy Finance\n4.848\n8.320\n5.40\n0 / 0\n27,266\n\n\n1\nFull ZIPs\n2.955\n8.383\n5.29\n0 / 0\n0\n\n\n2\nFull ZIPs\n3.016\n8.520\n5.29\n4 / 0\n0\n\n\n2\nTidy Finance\n4.983\n8.860\n5.19\n0 / 0\n93,698\n\n\n3\nTidy Finance\n4.719\n8.307\n4.93\n0 / 0\n17,858\n\n\n3\nFull ZIPs\n3.026\n8.438\n4.62\n0 / 0\n0\n\n\n4\nFull ZIPs\n2.913\n8.320\n4.81\n0 / 0\n0\n\n\n4\nTidy Finance\n4.785\n8.592\n4.81\n0 / 0\n62,194\n\n\n5\nTidy Finance\n5.285\n8.771\n4.90\n0 / 0\n65,957\n\n\n5\nFull ZIPs\n3.179\n8.377\n4.83\n0 / 0\n0\n\n\n6\nFull ZIPs\n2.960\n8.489\n5.08\n0 / 0\n0\n\n\n6\nTidy Finance\n4.957\n8.678\n5.08\n0 / 0\n76,156\n\n\n\n\n\n\nThe starting one-minute load ranged from 4.62 to 5.40 on a Mac with 14 logical CPUs. The system swapped in four pages and swapped out none. Memory compression occurred during all six Tidy Finance runs and none of the streaming runs. These counters cover the entire machine.\nThe earlier trials with optional checks included a third method that skipped three checks. Both current package readers always apply them.\nWe also saved the previous Python runs, results before changing parsers, the earlier text reader and a run under heavier load. To estimate the effect of changing the parser, we alternated the two versions on the same ZIPs.",
+    "crumbs": [
+      "<span class='chapter-number'>1</span>  <span class='chapter-title'>Tidy Finance</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html",
+    "href": "full-zips.html",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "",
+    "text": "2.1 Download once\nKeeping the SEC files is useful if the next question might require different tables or different sample restrictions. A shared cache also lets the R and Python packages work from the same revision.\nThe two files below come from the SEC’s financial statements and financial statements and notes collections.\nThe downloader asks for each revision with HEAD and retrieves missing or revised archives with GET. It checks all ZIP members in Python. Both this method and Tidy Finance download exactly 743,780,388 bytes when the cache is empty.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#download-once",
+    "href": "full-zips.html#download-once",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "",
+    "text": "import dera_pq as dp\n\ndp.download_dera_file(\"2024q1.zip\")\ndp.download_dera_file(\"2024q1_notes.zip\")",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#read-a-table",
+    "href": "full-zips.html#read-a-table",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.2 Read a table",
+    "text": "2.2 Read a table\nThe public Python interface returns a Polars LazyFrame inside a with block. This example runs against the local ZIP when the book is rendered.\nimport polars as pl\n\nwith dp.scan_dera_zip(\"2024q1.zip\", table=\"sub\", streaming=True) as sub:\n    filings = (\n        sub.filter(pl.col(\"form\") == \"10-K\")\n        .select(\"adsh\", \"cik\", \"filed\")\n        .collect(engine=\"streaming\")\n    )\nThis query retained 3,974 filings.\nThe blog’s selection rules reduce that set to 3,940 firm-years. For the full quarterly calculation run uv run --locked python prepare.py --sample --streaming. The reader processes the numeric notes once, keeping the union of the facts and cover-page items needed by the two calculations. The Tidy Finance program still performs the accounting calculations and writes the final Parquet file.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#filter-before-converting-amounts",
+    "href": "full-zips.html#filter-before-converting-amounts",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.3 Filter before converting amounts",
+    "text": "2.3 Filter before converting amounts\nFiltering by tag leaves 275,727 of the 9,101,360 rows in num_notes. Only those amounts need converting. Joining on the accession number (adsh) then selects the 10-K filings and supplies the reporting date. The same join serves both the accounting and cover-page calculations.\nThe reader decompresses every record. Polars parses the requested columns in each block and filters on fields such as tag and qtrs before converting dates and amounts. The individual table reader uses the same code.\nIn earlier trials with the Arrow parser and validation on, changing the reader reduced median time from 6.24 to 5.04 seconds. We ran each version four times and alternated which ran first.\nWe also tried checking each accession number against a list of 10-Ks before the join. That cut the number of num_notes amounts to convert to 201,164, but we still needed the join for reporting dates. The extra lookups took longer in three of four pairs, so we left them out of the quarterly comparison.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#block-parsing",
+    "href": "full-zips.html#block-parsing",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.4 Parsing decompressed blocks",
+    "text": "2.4 Parsing decompressed blocks\nPolars can fill in missing fields on short rows and ignore surplus fields when a query selects only some columns. Counting tabs across an entire block can miss a short row followed by a long row.\nThe optional Rust helper counts tabs on each physical line before Polars selects columns. It reads the decompressed bytes in place. If a quoted tab could mask a missing field, a line has the wrong width or the helper is unavailable, the reader appends a temporary field and verifies its position after parsing. Both paths compare the parsed row count with the number of physical lines.\nIf a record has the wrong width or the quoting is ambiguous, the reader retries that block with Arrow. A 2014 Q2 numeric footnote, for example, begins with one quoted phrase and contains a second one. The fallback preserves the quotation marks around the second phrase. Retrying a block requires no additional ZIP read or HTTP request.\nWe checked the Rust reader against the previous Python field check on 67 tables from 28 quarters, including all 43 files in the earlier row-loss audit. All 209,498,429 records matched in order, including every field before type conversion. Both readers repaired 84 rows with extra tabs and 142 fields with unmatched quotes. The Rust build retried 854 of 5,322 blocks with Arrow in memory. No table required a restart. Polars handled all 324 blocks of num_notes and txt_notes for 2024 Q1.\nThis comparison covers streaming queries. When building a reusable Parquet repository, convert_dera_file() can reread a whole table to preserve the wording of footnotes and record parsing diagnostics. The Rust helper applies to queries through scan_dera_zip() with streaming=True and scan_dera_sec().",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#field-counts",
+    "href": "full-zips.html#field-counts",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.5 Can we check field counts faster?",
+    "text": "2.5 Can we check field counts faster?\nWe ran six pairs on the cached 2024 Q1 ZIPs, alternating which method went first. Both used the same installed wheel. For the fallback runs we disabled just the Rust helper. Every run included all checks, accounting calculations and the final Parquet write.\n\n\n\nLocal ZIPs\nWall (s)\nRange (s)\nCPU (s)\nPeak RAM (MiB)\n\n\n\n\nPython fallback\n3.434\n3.381–3.482\n8.512\n1,897\n\n\nRust helper\n2.924\n2.908–2.955\n8.309\n1,863\n\n\n\nThe Rust helper finished sooner in all six pairs. Median elapsed time fell by 0.510 seconds (15%) and CPU time fell by 0.203 seconds (2.4%). All 12 outputs matched Tidy Finance exactly. We also kept the earlier C experiment.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#earlier-comparison-of-arrow-and-polars",
+    "href": "full-zips.html#earlier-comparison-of-arrow-and-polars",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.6 Earlier comparison of Arrow and Polars",
+    "text": "2.6 Earlier comparison of Arrow and Polars\nThese earlier paired trials predate the removal of the validation switch. We alternated the Arrow and Polars parsers on the same 2024 Q1 ZIPs. Both used the faster text-note preprocessing described below. Each row shows medians from four complete runs.\n\n\n\nChecks\nParser\nWall (s)\nCPU (s)\nPeak RSS (MiB)\n\n\n\n\nOn\nArrow\n3.455\n10.776\n2,027\n\n\nOn\nPolars\n3.335\n8.240\n1,906\n\n\nOff\nArrow\n2.857\n10.057\n2,029\n\n\nOff\nPolars\n3.330\n8.251\n1,901\n\n\n\nThe Polars reader used less CPU time and less peak memory in all eight pairs. With validation on, it finished sooner in all four pairs. Median CPU time fell by 24% and elapsed time by 3%. With validation off, median CPU time fell by 18%, but elapsed time rose by 17%.\nWe also tried omitting the temporary final field in four diagnostic runs with validation off. Median wall time fell from 3.330 to 2.763 seconds. That change alone was enough to reverse the slowdown, but it could let a short record or an extra tab go undetected. Both modes kept the field-count check. The CSV labels the previous reader prior, the package current and the diagnostic version probe. All 20 outputs matched Tidy Finance exactly.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#text-notes",
+    "href": "full-zips.html#text-notes",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.7 Repairing text notes",
+    "text": "2.7 Repairing text notes\nA stray opening quote can cause a CSV reader to combine several SEC records. We check for these quotes before parsing, using byte searches to find field boundaries. The field-count check lets us defer repairs for extra tabs until we see an irregular block. Both streaming readers apply these repairs.\nThe following experiment predates the switch to Polars for parsing. Both versions used Arrow.\nWe compared all columns of txt_notes in 18 historical quarters and 2024 Q1. Both readers returned the same 11,563,299 records in the same order, with 84 tab repairs and 15 quote repairs. The 2024 Q1 file alone contained 1,443,193 rows and needed no repairs. With those blocks already decompressed, the time spent preparing them for Arrow fell from 1.32 to 0.10 CPU seconds. The full comparison below includes decompression, parsing and the calculation.\nWe alternated the previous reader (36aa163) and the revised reader on the same 2024 Q1 ZIPs. The query, thread settings and final write stayed the same. We ran four pairs per validation setting and repeated the experiment after memory pressure eased. All 32 outputs matched Tidy Finance exactly. The table shows medians from the second set of trials.\n\n\n\nChecks\nReader\nWall (s)\nCPU (s)\nPeak RSS (MiB)\n\n\n\n\nOn\nPrevious\n5.056\n12.755\n2,020\n\n\nOn\nRevised\n3.633\n11.254\n2,018\n\n\nOff\nPrevious\n4.158\n11.630\n2,040\n\n\nOff\nRevised\n2.969\n10.412\n2,010\n\n\n\nThe revised reader finished sooner and used less CPU time in all 16 pairs across the first set and the repeat. In the repeat, median wall time fell by 28% with checks on and 29% with checks off. The corresponding savings in CPU time were 12% and 10%.\nThe Mac compressed memory during every run of the first set and none of the repeat runs. Median peak RSS was higher for the revised reader in the first set. That difference disappeared in the repeat.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#what-stays-on-disk",
+    "href": "full-zips.html#what-stays-on-disk",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.8 What stays on disk",
+    "text": "2.8 What stays on disk\n\n\n\nClient files\nAt peak (MiB)\nAt finish (MiB)\n\n\n\n\nZIPs\n709.324\n709.324\n\n\nFinal Parquet file\n0.603\n0.603\n\n\nOther files\n&lt;0.001\n&lt;0.001\n\n\nTotal\n709.928\n709.928\n\n\n\nThe decompressed records pass straight to Polars in batches. The reader can decompress one block while parsing the previous one. The two ZIPs account for nearly all the retained space.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-zips.html#validation",
+    "href": "full-zips.html#validation",
+    "title": "2  dera_pq with full ZIP downloads",
+    "section": "2.9 Validation",
+    "text": "2.9 Validation\nThe local ZIP and direct SEC streaming readers check the selected member names and headers, validate the number of fields in each row, and require one parsed record per physical line. They check for any unmatched opening quotes left in numeric notes after repair and ask Polars to verify each batch’s column names and types. These checks apply to every block read. A short head() may leave later records unread.\nTidy Finance treats quotes literally and truncates fields beyond the expected width. This handles some irregular rows differently. For example, the original 2014 Q1 notes have one unmatched opening quote in a numeric footnote and six text records with extra tabs. None of those records carry a tag the blog selects. All 54,258 selected numeric facts matched the results from the repair-capable local reader. The full sample shows how a quote in an unused field can affect later observations.",
+    "crumbs": [
+      "<span class='chapter-number'>2</span>  <span class='chapter-title'>`dera_pq` with full ZIP downloads</span>"
+    ]
+  },
+  {
+    "objectID": "individual-tables.html",
+    "href": "individual-tables.html",
+    "title": "3  dera_pq with individual table downloads",
+    "section": "",
+    "text": "3.1 How the request works\nSuppose we want one answer and have little free disk space. The SEC serves ZIPs, but a client can ask for the compressed bytes corresponding to a single table. The replication now uses the Python package’s scan_dera_sec(). With SEC_USER_AGENT set, the following query reads only the directory and the filing records.\nFor this comparison we always request the members. With cache=True the reader can use a matching local ZIP after checking its size and the live directory. Use scan_dera_zip() to work entirely offline.\nA byte range is a header on an HTTP GET request. The first request reads the end of a ZIP, where the directory lists each member and its location. The client then requests each selected member, checks the returned range and revision, and decompresses the response as it arrives. Each complete member is checked against its ZIP checksum.\nIn a live test, the SEC returned 206 Partial Content for both requests needed to read sub.txt from the statement ZIP. The directory and member together took 533,727 bytes. All 6,028 rows and 36 columns matched the local copy.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>`dera_pq` with individual table downloads</span>"
+    ]
+  },
+  {
+    "objectID": "individual-tables.html#which-tables-travel-over-the-network",
+    "href": "individual-tables.html#which-tables-travel-over-the-network",
+    "title": "3  dera_pq with individual table downloads",
+    "section": "3.2 Which tables travel over the network?",
+    "text": "3.2 Which tables travel over the network?\nThe replication needs all four statement tables and three notes tables. The ZIP directories supply these sizes at render time.\n\n\n\nZIP\nMember\nCompressed (MiB)\nUnpacked (MiB)\n\n\n\n\nStatements\nsub.txt\n0.51\n1.73\n\n\nStatements\nnum.txt\n96.74\n464.20\n\n\nStatements\npre.txt\n18.02\n85.51\n\n\nStatements\ntag.txt\n3.31\n17.76\n\n\nNotes\ndim.tsv\n31.22\n97.55\n\n\nNotes\nnum.tsv\n128.43\n1,357.59\n\n\nNotes\ntxt.tsv\n284.36\n1,230.47\n\n\n\nTwo directory requests plus seven member requests transferred 562.6 MiB, a saving of 20.7%. The client still reads all the compressed bytes of each selected member. Choosing a handful of columns in Polars can reduce parsing and memory use, but the SEC server does not apply that selection.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>`dera_pq` with individual table downloads</span>"
+    ]
+  },
+  {
+    "objectID": "individual-tables.html#what-stays-on-disk",
+    "href": "individual-tables.html#what-stays-on-disk",
+    "title": "3  dera_pq with individual table downloads",
+    "section": "3.3 What stays on disk",
+    "text": "3.3 What stays on disk\n\n\n\nClient files\nAt peak (MiB)\nAt finish (MiB)\n\n\n\n\nFinal Parquet file\n0.603\n0.603\n\n\nTotal\n0.603\n0.603\n\n\n\nOnly the final output remains. The two streaming methods use similar amounts of RAM because both run the same joins and accounting calculations. The main saving here is disk space. The trade-off is that a second run must transfer the tables again, and we cannot verify the contents of ZIP members we never requested.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>`dera_pq` with individual table downloads</span>"
+    ]
+  },
+  {
+    "objectID": "individual-tables.html#repeat-the-local-experiment",
+    "href": "individual-tables.html#repeat-the-local-experiment",
+    "title": "3  dera_pq with individual table downloads",
+    "section": "3.4 Repeat the local experiment",
+    "text": "3.4 Repeat the local experiment\nFrom the project root, this command compares all three approaches. Both package readers perform all streaming checks in each timed run.\nuv run --locked python http_benchmark.py\nThe local server makes it possible to repeat this experiment without repeatedly requesting the same data from the SEC. Its response time is different from what a remote user will experience.\nFor the full sample, we measured both a live SEC run and a local replay of all 451 tables with the same package revision.",
+    "crumbs": [
+      "<span class='chapter-number'>3</span>  <span class='chapter-title'>`dera_pq` with individual table downloads</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html",
+    "href": "full-sample.html",
+    "title": "4  The full sample",
+    "section": "",
+    "text": "4.1 Results\nTidy Finance uses filings submitted from 2011 Q3 through 2026 Q3. That means 61 quarterly statement ZIPs and 69 notes ZIPs, with monthly notes starting in October 2025. We use four statement tables per quarter and three notes tables per period, or 451 tables from 130 archives.\nWe ran the individual-table reader twice, first against a local HTTP server and then against the SEC. Both supplied the same 451 tables. All 46 columns matched Tidy Finance for all 90,130 firm-years, including data types and missing values after sorting by CIK and fiscal year. The final Parquet files were also identical byte for byte. The sample covers 13,735 companies and fiscal years 2011–2025.\nThe table compares the live SEC run with the original Tidy Finance benchmark. We timed the individual-table reader from process launch through the final Parquet write and shutdown. For Tidy Finance we measured extraction and analysis from cached ZIPs and estimated the initial download and verification. Both used the same SEC revisions, ticker list, accounting code and 33 manual adjustments on the same Mac with four Polars threads. The individual-table reader processed companies in three groups on 30 December 2026.\nThe individual-table run used dera_pq commit 20f3a72 with the Rust field counter, Python 3.13.11 and Polars 2.2.0. The reader requested 451 tables in 581 successful range responses including the ZIP directories. It transferred 19.7% fewer bytes than a complete download. It handled 84 records with irregular tabs and 24 fields with unmatched quotes.\nWe sampled RAM and disk about every 50 milliseconds. Tidy Finance’s peak RAM covers the measured extraction and analysis run. Its disk figures include the complete ZIPs plus the measured working files. At peak disk use, temporary text files used 6.65 GiB. The filtered cache retained 196.8 MiB. Both methods exclude benchmark logs and shared reference data.\nDownload the individual-table measurements, transfer logs or original comparison. In the new files, ranges identifies the live SEC run and replay identifies the local server. The logs record each ZIP directory and its selected members. The elapsed column includes parsing and filtering. The read_seconds_sum column adds time spent setting up and reading HTTP responses, including pacing. Concurrent reads overlap.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html#results",
+    "href": "full-sample.html#results",
+    "title": "4  The full sample",
+    "section": "",
+    "text": "Measure\nTidy Finance\nIndividual tables\n\n\n\n\nDownload and verification\n≈ 28.6 min\nOverlaps parsing\n\n\nLocal ZIPs to final file\n6.6 min\nIncluded below\n\n\nComplete run\n≈ 35.1 min\n9.9 min\n\n\nResponse bodies\n33.00 GB\n26.50 GB\n\n\nPeak RAM\n4.62 GiB\n3.00 GiB\n\n\nPeak disk\n37.57 GiB\n12.23 MiB\n\n\nRetained\n30.94 GiB\n12.23 MiB\n\n\nFinal Parquet file\n12.23 MiB\n12.23 MiB",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html#memory",
+    "href": "full-sample.html#memory",
+    "title": "4  The full sample",
+    "section": "4.2 Where did RAM peak?",
+    "text": "4.2 Where did RAM peak?\nBoth individual-table runs reached their highest RAM use after the final ZIP. The live run peaked at 3.00 GiB and the replay at 3.16 GiB. The local replay served the same compressed bytes over HTTP from this Mac. It excludes internet latency and retains the reader’s request pacing.\n\n\n\n\n\n\n\n\n\n\nInterval\nLive SEC (s)\nReplay (s)\nLive peak (GiB)\nReplay peak (GiB)\n\n\n\n\nStatements\n221.7\n73.4\n1.16\n1.16\n\n\nNotes\n359.3\n106.4\n1.37\n1.62\n\n\nFinal calculations\n13.3\n13.2\n3.00\n3.16\n\n\n\nTime includes processing as well as transfer. The statements interval starts at process launch. The final interval starts when the reader finishes the last notes ZIP and includes the final Parquet write.\nThe original live run kept all companies in one group. Peak RAM reached 4.88 GiB during the first minute and rose to 6.99 GiB during the final calculation and write. Polars can keep a short string as a reference into a much larger block. In a 2024 Q1 test, the selected cover-page data occupied an estimated 1.3 MiB, yet the strings referenced 399 MiB of buffers. These buffers can be shared.\nThe current client stores selected rows as compressed Parquet in memory and processes three groups of companies in turn. Each company’s history stays together and each ZIP member is read once. We apply the 33 manual entries after combining the groups because the Tidy Finance code recalculates a working-capital residual for all firms when any entry is present.\nAll three local replays used three groups. Each row below is a single run. CPU time counts work across threads. We did not record it in the earlier runs.\n\n\n\n\n\n\n\n\n\n\nIndividual tables\nWall (s)\nCPU (s)\nPeak RAM (GiB)\nPeak disk (MiB)\n\n\n\n\nLive SEC, 20f3a72\n594.3\n377.3\n3.00\n12.23\n\n\nLocal replay, 20f3a72\n193.0\n336.5\n3.16\n12.23\n\n\nLive SEC, original\n638.1\n—\n6.99\n35.95\n\n\nLocal replay, original client\n307.8\n—\n3.11\n12.23\n\n\nLocal replay, earlier package\n353.4\n—\n1.94\n12.23\n\n\n\n\n  Peak RAM by interval\n  \n    Live SEC\n    Local replay\n  \n  \n  \n  61 statements69 notesFinal\n  \n  Each series opens at its peak. Choose a bar or move the slider to inspect an interval.\n\n\nThe chart uses the same scale for both new runs. Each interval ends when the reader finishes a ZIP, so its peak can include previously retained data and work between ZIPs. Equal bar widths represent intervals of different lengths. The last bar covers the accounting calculations and final write.\nThe interval peaks cover both runs. We also kept the original live log, earlier replays and earlier package memory profile. The two live runs used different grouping and parsing strategies, and network conditions can vary. Their timing difference cannot isolate the effect of Rust.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html#quotes",
+    "href": "full-sample.html#quotes",
+    "title": "4  The full sample",
+    "section": "4.3 Do stray quotes affect the result?",
+    "text": "4.3 Do stray quotes affect the result?\nSometimes. The effect depends on which records follow the quote.\n\n4.3.1 An example that makes no difference\nIn the 2015 Q1 notes, line 34,870 of txt.tsv contains \"LIBOR with no closing quote. Tidy Finance reads it literally. The example never uses the tag DebtInstrumentDescriptionOfVariableRateBasis. An early version of our streaming reader merged 163 later rows into this field, and the record-count check stopped the run. All 26 records with tags of interest in the affected block still had the same accession, tag and value.\nThe revised reader protects the opening quote before parsing that block. All 6,419 accession and tag pairs then agree with Tidy Finance. The reported times exclude the interrupted attempt.\nThe local ZIP and direct SEC readers share the same repairs and streaming checks.\nFor this quarter we checked the local ZIP reader, the individual-table reader and the existing Parquet files against Tidy Finance. All 58,973 selected numeric facts and 7,027 cover-page items agreed after treating share counts as numbers. We sorted the share classes before summing them to keep floating-point addition in the same order.\n\n\n4.3.2 An example that changes the data\nWe also ran the same accounting code on a previously built local Parquet repository. Although the SEC modification dates match, the older files report zero parsing problems for four tables where a quoted field swallowed subsequent records. Counting embedded newlines explains the gap between SEC lines and Parquet rows in each case.\n\n\n\n\n\n\n\n\n\nFiling quarter\nTable\nSEC records\nRows merged into earlier fields\n\n\n\n\n2014 Q1\nnum_notes\n8,045,718\n608,129\n\n\n2016 Q2\nnum_notes\n4,989,124\n289,237\n\n\n2017 Q2\nnum_notes\n4,845,766\n23,194\n\n\n2017 Q2\ntxt_notes\n484,085\n633\n\n\n\nWe reproduced the failure in the earlier R reader using 206 records from the 2017 Q2 text table. It returned 65 records and reported no parsing problems. Without a reported problem, the reader skipped its fallback to literal quotes. In 2015 Q1 extra tabs triggered that fallback, protecting the rows following \"LIBOR as well.\nThe 2014 Q1 case illustrates the effect on a calculation. The blog selects 54,258 numeric facts for that quarter. The older tables supply only 47,921. Across all periods, the earlier output has the same keys but differs in 462 cells across 208 firm-years. These include 148 numeric values and 314 entries describing assumed zeros or items from the notes.\nWe rebuilt the four tables with Python’s dp.convert_dera_file() in a temporary directory. The rebuilt tables recover all 921,193 merged records. We used the other 447 files unchanged for the separate audit. All 462 differences disappeared. The rebuilt result matched Tidy Finance in every column. The existing repository was left intact.\nThe corrected R reader now detects fields containing merged lines and retries with literal quotes. It recovered all 206 records in the example. It also preserves large whole amounts written with trailing decimal zeros. We compared the four rebuilt R tables with Python, including the direct SEC updater on local replay. All 18,364,693 rows agreed, including types, order, missing values and the SEC revision. Older files need an explicit rebuild because the SEC revision did not change.\n\n\n4.3.3 How many files need rebuilding?\nThe four files above explain the discrepancies in this replication. A wider check found more merged records, including some in fields that never enter the calculation. We searched every text column in the five notes tables for which R can retry with literal quotes. The local repository contained 79 periods, giving 395 files.\n\n\n\nTable\nFiles affected\nRecords lost\n\n\n\n\nnum_notes\n7\n1,088,688\n\n\npre_notes\n16\n6,983,620\n\n\ntag_notes\n13\n1,162,951\n\n\ntxt_notes\n7\n23,729\n\n\nTotal across 27 periods\n43\n9,258,988\n\n\n\nFor every file in the rebuild list, we compared the original Parquet row count with physical records in the same SEC revision. The gap always equalled the number of embedded newlines. The streaming reader recovered the expected row count in every case. This check addresses lost records. We compared the values across languages separately for the four files above and two further tables, pre_notes and tag_notes for 2018 Q1.\nWe used cached archives for 42 files. For the remaining 2009 Q4 tag_notes file we requested the ZIP directory and tag.tsv directly from the SEC. The 686,445 bytes received confirmed 11,102 rows in the source and 11,077 rows in the older file. These checks are outside the benchmark timings.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html#how-long-do-full-zips-take",
+    "href": "full-sample.html#how-long-do-full-zips-take",
+    "title": "4  The full sample",
+    "section": "4.4 How long do full ZIPs take?",
+    "text": "4.4 How long do full ZIPs take?\nThe complete ZIPs occupy 33.00 GB. Their contents would occupy 208.38 GB if we unpacked everything at once. Tidy Finance processes a few ZIPs at a time, so the actual peak is much lower.\nWe recorded each ZIP while building a separate cache on an external drive with two workers. Of 130 files, 35 came from verified local copies and 95 from live SEC downloads. Those 95 supplied 27.78 GB. The entire cache build took about 384 seconds including verification and copies. File times overlap.\n\n\n\nSource\nFiles\nGB\nMedian seconds per file\n\n\n\n\nStatements, network\n32\n2.69\n2.40\n\n\nStatements, reused\n29\n2.94\n0.90\n\n\nNotes, network\n63\n25.10\n9.42\n\n\nNotes, reused\n6\n2.27\n2.11\n\n\n\nA ZIP’s elapsed_s covers the complete operation for that file. For network downloads, write_interval_s measures the interval from creation of the cache lock to the last ZIP write. The following interval, verify_interval_s, runs to the metadata write and includes integrity checks. Both use filesystem timestamps and include local work.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html#estimate",
+    "href": "full-sample.html#estimate",
+    "title": "4  The full sample",
+    "section": "4.5 Estimate the Tidy Finance download",
+    "text": "4.5 Estimate the Tidy Finance download\nThe original script fetches the ZIPs sequentially with curl. We estimate this step to avoid downloading all the data again. Our two-worker cache build used dera_pq and reused local files, so it gives a different timing.\nFor a single downloader we use a working rate of 49.3 MB/s. At that rate the transfers take about 11.1 minutes. Testing the archives adds an estimated 15.2 minutes. We also allow 130 seconds for the script’s pauses.\n\n  Assumed transfer speed\n  49.3 MB/s\n  \n  5 MB/s150 MB/s\n  Estimated Tidy Finance download and verification\n  28.6 min\n  Estimated time through final Parquet\n  35.1 min\n  Reset speed\n\n\nThe starting rate divides downloaded bytes by the sum of observed write intervals after allowing for the package’s 0.15-second GET delay. It approximates one transfer at a time. Competing downloads, the server, local storage and differences between curl and Python all affect the rate. The slider changes only the assumed Tidy Finance transfer speed. The measured live run stays fixed.\nWe scale the median unzip -tq time on the 2024 Q1 ZIPs by the ratio of uncompressed data volumes. The script also waits one second after each successful transfer. The estimate assumes no retries and excludes the shared ticker file.",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  },
+  {
+    "objectID": "full-sample.html#reproduce-the-comparison",
+    "href": "full-sample.html#reproduce-the-comparison",
+    "title": "4  The full sample",
+    "section": "4.6 Reproduce the comparison",
+    "text": "4.6 Reproduce the comparison\nFrom dera_pq_test, set ZIP_ROOT to the parent of the dera and dera_notes directories containing the 130 ZIPs and their revision files. Use a fresh output folder for each run. The recorded individual-table runs used the adjacent dera_pq checkout at 20f3a72. Follow the build instructions and confirm that uv run --locked dera-pq doctor --json reports rust for field_counter. The benchmark uses four Polars threads. Run export OMP_NUM_THREADS=4 before starting the benchmarks.\n\n\n\n\n\n\nNoteFill a separate ZIP cache\n\n\n\n\n\nIf the ZIPs are missing, choose a separate directory on a volume with room for 33 GB of archives and the working files. Set SEC_USER_AGENT in .env. To fetch the files with dera_pq, you can run the following from the project root. The printed times include revision checks and ZIP verification. An existing file may be reused, so these times depend on the starting cache.\nfrom pathlib import Path\nfrom time import perf_counter\n\nimport dera_pq as dp\n\nfrom full_sample import manifest\n\nroot = Path(\"results/zips\")\nfor source in manifest():\n    started = perf_counter()\n    path = dp.download_dera_file(\n        source[\"file\"], cache=root / source[\"dataset\"], archive=True\n    )\n    print(path.name, round(perf_counter() - started, 2), flush=True)\nWith this directory, run export ZIP_ROOT=results/zips before the shell commands below. Both benchmarks check the recorded revisions.\n\n\n\n\n4.6.1 Run the original program\nThe original program starts with an empty filtered cache. It uses the complete ZIPs from the separate cache and makes no network requests.\nuv run --no-sync --with psutil==7.2.2 python full_sample.py \\\n    --tidy \"$ZIP_ROOT\" --out results/tidy\n\n\n4.6.2 Build the data from individual tables\nThe next command uses SEC_USER_AGENT and transfers about 26.5 GB directly from the SEC. Rendering this book reads the saved observations and leaves the full data untouched.\nuv run --no-sync --with psutil==7.2.2 python full_sample.py \\\n    --live --batches 3 --out results/individual \\\n    --reference results/tidy/client/financial_statements.parquet\nThe client calls dp.scan_dera_sec() to verify each revision against sources.csv and requests that revision for every member. The reader checks every block, parses regular records with Polars and retries ambiguous blocks with Arrow. It requests the selected members directly even if the full ZIP is cached locally.\nBoth methods write client/financial_statements.parquet in their respective output directories. The checks cover firm-year and accession keys, fiscal years, forms, currency and all 33 adjustments. The second command also compares each column with the first run after sorting by CIK and fiscal year. To compare the files themselves on macOS or Linux, run\ncmp results/tidy/client/financial_statements.parquet \\\n    results/individual/client/financial_statements.parquet\n\n\n4.6.3 Replay the same requests locally\nTo measure the individual-table reader without contacting the SEC, serve the ZIP cache over loopback. Both runs use the three-group default.\nuv run --no-sync --with psutil==7.2.2 python full_sample.py \\\n    --replay \"$ZIP_ROOT\" --batches 3 --out results/replay \\\n    --reference results/tidy/client/financial_statements.parquet\nEach output directory includes measurements.csv with the process totals, profile.csv with the sampled RAM and disk usage, memory_by_source.csv with the peaks in the chart, and individual_downloads.csv with transfer times and ZIP completion times.\n\n\n4.6.4 Check an existing Parquet repository\nThis optional diagnostic uses the earlier full output from prepare.py and DATA_DIR. It verifies the revisions, rebuilds the four suspect tables in a temporary directory and reuses the other 447 tables through symbolic links. The existing repository and previous output stay intact.\nPOLARS_MAX_THREADS=4 uv run --locked python audit_notes.py \\\n    --zip-root \"$ZIP_ROOT\" --previous financial_statements.parquet \\\n    --reference results/tidy/client/financial_statements.parquet",
+    "crumbs": [
+      "<span class='chapter-number'>4</span>  <span class='chapter-title'>The full sample</span>"
+    ]
+  }
+]
