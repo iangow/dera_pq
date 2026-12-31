@@ -133,6 +133,8 @@ R process and up to two temporary blocks per active large table.
 paths = dp.update_dera_file("2024q1.zip")
 ```
 
+Use `dp.update_dera_file("2024q1.zip", skip_existing=True)` to build only missing tables or those with unreadable Parquet footers. The call returns paths for all requested tables. If all are readable, it skips the ZIP and the SEC entirely.
+
 If you already have a ZIP, `dp.convert_dera_file("2024q1.zip")` converts it offline. A matching `.zip.dcf` file supplies the revision date.
 
 :::

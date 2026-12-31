@@ -1,6 +1,7 @@
 /*-- scss:defaults --*/
 $body-bg: #11212b;
 $body-color: #e3edf1;
+$pre-color: $body-color;
 $primary: #79dbc4;
 $navbar-bg: #0c1b23;
 $navbar-fg: #e3edf1;
@@ -13,6 +14,8 @@ $code-block-bg: #182c36;
 
 /*-- scss:rules --*/
 body.quarto-dark {
+  code span:is(.at, .cf, .im, .kw, .pp) {color: #ff719f;}
+  code span:is(.an, .co, .cv, .do, .re) {color: #a3b5bd;}
   main h1, main h1.title {color: #f1faf9;}
   #title-block-header .subtitle, .intro-text section > p, .guide-list p,
   .source-note, .example-table table.table th {color: #b8cdd5;}

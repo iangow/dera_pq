@@ -162,6 +162,23 @@ page("LICENSE-text.qmd", "License",
        "", paste("   ", readLines("../LICENSE"))))
 
 run("quarto", "render")
+
+# Publish the same prose and Python cells as a runnable, standalone document.
+# Only the website uses stored outputs and links to the two downloads.
+notebook <- "articles/six-questions.ipynb"
+qmd <- "_site/articles/six-questions.qmd"
+run("quarto", c("convert", notebook, "--output", qmd))
+text <- readLines(qmd, encoding = "UTF-8")
+stopifnot(sum(text == "  enabled: false") == 1L,
+          sum(startsWith(text, "Download the <a href=")) == 1L)
+text <- text[!startsWith(text, "Download the <a href=")]
+text[text == "  enabled: false"] <- "  enabled: true"
+text[text == "jupyter: python3"] <- paste(
+  "jupyter: python3", "format:", "  html:", "    toc: true",
+  "    code-copy: true", "    theme: cosmo", sep = "\n"
+)
+writeLines(text, qmd)
+
 if (with_book) {
   # Include only the rendered HTML, assets and benchmark data.
   target <- file.path("_site", "tidy-finance")

@@ -27,6 +27,12 @@ manual via pkgdown and the Python docstrings via quartodoc. The build uses
 `NEWS.md` for the news page. The conversion report stays in `python/benchmarks/`.
 Keep generated pages and `site/_site/` out of version control.
 
+Edit the six examples in `site/articles/six-questions.ipynb`. Quarto uses
+the stored outputs for the site. The build also converts the notebook to
+`_site/articles/six-questions.qmd` for Positron, enabling execution in the
+download and omitting the page's download links. Both files are served
+alongside the HTML article.
+
 To check navigation and search, serve the static output locally and open
 [the preview](http://127.0.0.1:8000/).
 
