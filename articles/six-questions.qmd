@@ -457,6 +457,12 @@ Once we have the Parquet file, we can run new queries without decompressing and 
 
 The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb) looks at tags that Amazon added to the standard taxonomy.
 
+If you ran question 4, you already have `sub_notes` and `num_notes`.
+That leaves just `tag_notes` to download (**26 MiB**).[^amazon-download]
+If you downloaded the ZIP in question 5, `dera_pq` reads `tag_notes` from it instead.
+
+[^amazon-download]: If you start here with no local files, you'll download 156 MiB for all three tables. See the [note in question 5](#download-sizes) for the total if you run both questions.
+
 ```{python}
 dp.update_dera_file(
     "2024q1_notes.zip",
@@ -466,11 +472,7 @@ dp.update_dera_file(
 );
 ```
 
-With `sub_notes` and `num_notes` from question 4, I needed only `tag_notes`.
-Downloading **26 MiB** and writing the Parquet file took **0.96 s**.[^amazon-download]
-If you downloaded the ZIP in question 5, `dera_pq` reads `tag_notes` from it instead.
-
-[^amazon-download]: If you start here with no local files, you'll download 156 MiB for all three tables. See the [note in question 5](#download-sizes) for the total if you run both questions.
+Downloading `tag_notes` and writing the Parquet file took **0.96 s**.
 
 We start with the tags for monetary amounts, excluding headings.
 

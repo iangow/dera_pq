@@ -917,6 +917,7 @@ Reported total    58,048</code></pre>
 <section id="amazon" class="level2">
 <h2 class="anchored" data-anchor-id="amazon">6. Which measures did Amazon define?</h2>
 <p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/6_Find_Custom_Facts.ipynb">sixth SEC notebook</a> looks at tags that Amazon added to the standard taxonomy.</p>
+<p>If you ran question 4, you already have <code>sub_notes</code> and <code>num_notes</code>. That leaves just <code>tag_notes</code> to download (<strong>26 MiB</strong>).<a href="#fn5" class="footnote-ref" id="fnref5" role="doc-noteref"><sup>5</sup></a> If you downloaded the ZIP in question 5, <code>dera_pq</code> reads <code>tag_notes</code> from it instead.</p>
 <div id="eb9929ac" class="cell" data-execution_count="20">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
 <span id="cb28-2"><a href="#cb28-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2024q1_notes.zip"</span>,</span>
@@ -925,7 +926,7 @@ Reported total    58,048</code></pre>
 <span id="cb28-5"><a href="#cb28-5" aria-hidden="true" tabindex="-1"></a>    source<span class="op">=</span><span class="st">"sec"</span>,</span>
 <span id="cb28-6"><a href="#cb28-6" aria-hidden="true" tabindex="-1"></a>)<span class="op">;</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<p>With <code>sub_notes</code> and <code>num_notes</code> from question 4, I needed only <code>tag_notes</code>. Downloading <strong>26 MiB</strong> and writing the Parquet file took <strong>0.96 s</strong>.<a href="#fn5" class="footnote-ref" id="fnref5" role="doc-noteref"><sup>5</sup></a> If you downloaded the ZIP in question 5, <code>dera_pq</code> reads <code>tag_notes</code> from it instead.</p>
+<p>Downloading <code>tag_notes</code> and writing the Parquet file took <strong>0.96 s</strong>.</p>
 <p>We start with the tags for monetary amounts, excluding headings.</p>
 <div id="scan-tag-parquet" class="cell" data-execution_count="21">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>sub_notes <span class="op">=</span> dp.load_dera(<span class="st">"sub_notes"</span>, <span class="st">"2024q1"</span>)</span>
