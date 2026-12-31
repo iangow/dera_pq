@@ -86,9 +86,3 @@ main .nav-tabs .nav-link.active {color: $primary; border-top-color: $primary;}
   .home-intro {padding-top: 1rem;}
   .navbar .navbar-nav {gap: .1rem;}
 }
-
-.benchmarks main table {display: block; max-width: 100%; overflow-x: auto;}
-.benchmarks main table.table {font-size: .83rem;}
-.benchmarks main table.table td, .benchmarks main table.table th {padding: .36rem .42rem;}
-.benchmarks #results table {white-space: nowrap;}
-.benchmarks #input-versions code {white-space: normal; overflow-wrap: anywhere;}

@@ -2,6 +2,7 @@ project:
   type: website
   render:
     - "*.qmd"
+    - "!benchmarks.qmd"
     - "articles/*.qmd"
     - "news/*.qmd"
     - "reference/*.qmd"
@@ -33,8 +34,6 @@ website:
         href: python/index.qmd
       - text: CLI
         href: cli.qmd
-      - text: Benchmarks
-        href: benchmarks.qmd
     right:
       - icon: github
         href: https://github.com/iangow/dera_pq

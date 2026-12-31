@@ -10,33 +10,30 @@ The [Financial Statement and Notes Data Sets](https://www.sec.gov/data-research/
 
 ## Install a package
 
-From the root of a local checkout of [the repository](https://github.com/iangow/dera_pq), choose the language you want to use.
-
 ::: {.panel-tabset group="language"}
 
 ### R
 
-Install the package from the current directory.
+Install the package from [GitHub](https://github.com/iangow/dera_pq).
 
 ```r
 install.packages("pak")
-pak::local_install(".")
+pak::pak("iangow/dera_pq")
 library(dera.pq)
 ```
 
-To install directly from GitHub, use `pak::pak("iangow/dera_pq")`.
+To install from a local checkout, run `pak::local_install(".")` in the repository root.
 
 ### Python
 
-Use Python 3.12 or later and uv. From the shell, enter the Python package directory and start Python in the project environment.
+Use Python 3.12 or later. In a uv project, run `uv add dera-pq`. With pip, use
 
 ```sh
-cd python
-uv sync --locked
-uv run python
+python -m pip install dera-pq
 ```
 
-To use the package in another uv project, run `uv add /path/to/dera_pq/python` in that project. The distribution is named `dera-pq`. Import it as `dera_pq`.
+The distribution is named `dera-pq`. Import it as `dera_pq`. To use a local
+checkout, run `uv add /path/to/dera_pq/python` in your project.
 
 :::
 
@@ -471,8 +468,7 @@ repair and `dera_initial_parse_problem_rows` lists the first 50 locations.
 When either reader retries a notes table with literal quotes, it checks
 every column for unmatched opening quotes and includes any extra tabs
 that needed repair. Locations are physical line numbers in the SEC file,
-counting the header as line 1. The
-[2015 Q1 text notes](benchmarks.qmd#quote-repairs-and-verification) have
+counting the header as line 1. The 2015 Q1 text notes have
 one unmatched quote and six rows with extra tabs, with no problems left
 after repair.
 

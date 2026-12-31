@@ -106,10 +106,6 @@ Switch languages, resume a transfer or preserve earlier ZIPs.
 
 Query one table or keep it current from the command line.
 
-[Conversion benchmarks](benchmarks.qmd)
-
-Compare speed, memory use and results across six quarters.
-
 :::
 
 :::::

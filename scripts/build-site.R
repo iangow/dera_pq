@@ -145,15 +145,6 @@ for (file in py_files) {
 }
 
 stopifnot(file.copy("../vignettes/getting-dera-notes.qmd", "articles", overwrite = TRUE))
-report <- readLines("../python/benchmarks/REPORT.md")
-if (with_book) {
-  report <- c(report[1], "",
-              "For an end-to-end comparison see the [Tidy Finance replication](tidy-finance/index.html)",
-              "and its [full-sample results](tidy-finance/full-sample.html#memory).",
-              "", report[-1])
-}
-page("benchmarks.qmd", "Conversion benchmarks", report[-1],
-     c("body-classes: benchmarks", "subtitle: Complete financial statement archives in R and Python"))
 page("news/index.qmd", "News", sub("^#", "##", readLines("../NEWS.md")))
 authors <- readLines(file.path(pkg, "docs", "authors.md"))
 authors <- sub("[](", "[ORCID](", authors, fixed = TRUE)

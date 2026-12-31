@@ -23,8 +23,8 @@ The filing comparison checks keys, rows and revisions before rendering.
 
 Edit the home page and guides in `site/` and the original notes guide in
 `vignettes/getting-dera-notes.qmd`. The reference pages come from the R
-manual via pkgdown and the Python docstrings via quartodoc. The build copies
-the benchmark report and news from their existing Markdown sources.
+manual via pkgdown and the Python docstrings via quartodoc. The build uses
+`NEWS.md` for the news page. The conversion report stays in `python/benchmarks/`.
 Keep generated pages and `site/_site/` out of version control.
 
 To check navigation and search, serve the static output locally and open
@@ -73,8 +73,8 @@ downloads per refresh. The flag can be combined with
 The benchmark remains a separate client in the adjacent `dera_pq_test`
 checkout. Render its `book/` first as described in its README. Then run
 `Rscript scripts/build-site.R --tidy-finance` in this repository.
-This adds the prebuilt book under `tidy-finance/` and a link from the
-benchmarks page. The full comparison is at `tidy-finance/full-sample.html`
+The prebuilt book is available by direct link at `tidy-finance/index.html`.
+The full comparison is at `tidy-finance/full-sample.html`
 and the RAM measurements at `tidy-finance/full-sample.html#memory`.
 The ordinary build needs only the package checkout.
 Both builds copy the installed Python guide to `llms.txt`.
