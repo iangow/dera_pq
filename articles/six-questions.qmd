@@ -101,16 +101,9 @@ We already have the first quarter's filings in `filings_q1`.
 Reading just the `sub` table for each of the other three quarters adds about 1.7 MiB to our download.
 
 For the remaining examples, we'll use `update_dera_file()` to save the tables we need as Parquet files.
-We can set the two options once and pass them to each call with `**options`.
-
-```{python}
-options = dict(skip_existing=True, source="sec")
-```
-
 With `skip_existing=True`, we reuse existing Parquet files without checking for updates.
-If a file is missing or its footer is unreadable, `source="sec"` tells `dera_pq` to read the ZIP directory from the SEC.
-We use a cached ZIP if it matches the SEC's copy.
-Otherwise, we download just the tables we need.
+If a file is missing or its footer is unreadable, `source="sec"` lets us download just the table we need from the SEC.
+When a cached ZIP matches the SEC's copy, `dera_pq` reads the table from that ZIP instead.
 
 `load_dera()` opens each Parquet file as a Polars LazyFrame.
 We select the same columns as in `filings_q1`, collect the results and stack the four data frames with `pl.concat()`.
@@ -118,7 +111,9 @@ We select the same columns as in `filings_q1`, collect the results and stack the
 ```{python}
 quarters = [filings_q1]
 for period in ["2022q2", "2022q3", "2022q4"]:
-    dp.update_dera_file(f"{period}.zip", tables="sub", **options)
+    dp.update_dera_file(
+        f"{period}.zip", tables="sub", skip_existing=True, source="sec"
+    )
     sub = dp.load_dera("sub", period)
     quarters.append(sub.select(filings_q1.columns).collect())
 
@@ -150,7 +145,9 @@ In `filings_q1`, we can use each company's identifier (`cik`) to find the access
 The only new table we need is `num`, which contains the numeric facts.
 
 ```{python}
-dp.update_dera_file("2022q1.zip", tables="num", **options)
+dp.update_dera_file(
+    "2022q1.zip", tables="num", skip_existing=True, source="sec"
+)
 num = dp.load_dera("num", "2022q1")
 
 reports = (
@@ -216,7 +213,7 @@ The text of the notes can wait until question 5.
 ```{python}
 notes = "2024q1_notes.zip"
 tables = ["sub_notes", "num_notes", "dim_notes"]
-dp.update_dera_file(notes, tables=tables, **options);
+dp.update_dera_file(notes, tables=tables, skip_existing=True, source="sec");
 ```
 
 We'll need to find the 10-Ks filed by Delta, Marriott and Amazon.
@@ -301,7 +298,9 @@ Following the [fifth SEC notebook](https://github.com/sec-gov/python-for-dera-fi
 We use `.item()` because we expect just one cell.
 
 ```{python}
-dp.update_dera_file(notes, tables="txt_notes", **options)
+dp.update_dera_file(
+    notes, tables="txt_notes", skip_existing=True, source="sec"
+)
 txt_notes = dp.load_dera("txt_notes", "2024q1")
 
 policy = (
@@ -333,7 +332,9 @@ The [sixth SEC notebook](https://github.com/sec-gov/python-for-dera-financial-da
 We start with the tags for monetary amounts, excluding headings.
 
 ```{python}
-dp.update_dera_file(notes, tables="tag_notes", **options)
+dp.update_dera_file(
+    notes, tables="tag_notes", skip_existing=True, source="sec"
+)
 tag_notes = dp.load_dera("tag_notes", "2024q1")
 
 custom = (
