@@ -87,6 +87,15 @@ main .nav-tabs .nav-link.active {color: $primary; border-top-color: $primary;}
   .navbar .navbar-nav {gap: .1rem;}
 }
 
+/* Query comparison in question 5. */
+#marriott table.table {
+  max-width: 31rem;
+  td:not(:first-child) {white-space: nowrap;}
+  @media (min-width: 360px) {
+    th {white-space: nowrap;}
+  }
+}
+
 /* Polars output in the Python notebook. */
 .cell-output-display table.dataframe {
   width: auto;
