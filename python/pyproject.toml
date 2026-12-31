@@ -11,7 +11,13 @@ requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 authors = [{ name = "Ian D. Gow" }]
-dependencies = ["httpx>=0.28,<1", "polars>=2.0", "pyarrow>=20", "python-dotenv>=1,<2"]
+dependencies = [
+    "httpx>=0.28,<1",
+    "polars>=2.0",
+    "pyarrow>=20",
+    "python-dotenv>=1,<2",
+    "tzdata; sys_platform == 'win32'",
+]
 
 [project.urls]
 Repository = "https://github.com/iangow/dera_pq"
