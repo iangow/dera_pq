@@ -34,6 +34,9 @@ After setup, you can go straight to question 4, 5 or 6.
 The examples fetch only the tables they need.
 Question 1 reads directly from the SEC.
 Questions 2–6 save Parquet files and reuse them on subsequent runs.
+
+If you start with no local data, you'll download about **555 MiB** from the SEC as you work through all six questions.
+That excludes the [optional ZIP comparison in question 5](#reading-directly-from-a-local-zip).
 Allow a couple of gigabytes of free space for all six examples.
 
 ```{python}
