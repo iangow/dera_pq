@@ -505,7 +505,7 @@ Already have DERA ZIP files?
 </section>
 <section id="months" class="level2">
 <h2 class="anchored" data-anchor-id="months">2. Which months were busiest?</h2>
-<p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/2_Read_Multiple_Data_Sets.ipynb">second SEC notebook</a> combines four quarters of filings. We already have the first quarter’s filings in <code>filings_q1</code>. Reading just the <code>sub</code> table for each of the other three quarters adds about 1.7 MiB to our download.</p>
+<p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/2_Read_Multiple_Data_Sets.ipynb">second SEC notebook</a> combines four quarters of filings. We already have the first quarter’s filings in <code>filings_q1</code>. Reading just the <code>sub</code> table for each of the other three quarters adds about <strong>1.7 MiB</strong> to our download.</p>
 <p>For the remaining examples, we’ll use <code>update_dera_file()</code> to save the tables we need as Parquet files. With <code>skip_existing=True</code>, we reuse existing Parquet files without checking for updates. If a file is missing or its footer is unreadable, <code>source="sec"</code> lets us download just the table we need from the SEC. When a cached ZIP matches the SEC’s copy, <code>dera_pq</code> reads the table from that ZIP instead.</p>
 <p><code>load_dera()</code> opens each Parquet file as a Polars LazyFrame. We select the same columns as in <code>filings_q1</code>, collect the results and stack the four data frames with <code>pl.concat()</code>.</p>
 <div id="5740551e" class="cell" data-execution_count="6">
@@ -565,7 +565,7 @@ Already have DERA ZIP files?
 <section id="airlines" class="level2">
 <h2 class="anchored" data-anchor-id="airlines">3. How did airline revenue and taxes change?</h2>
 <p>The <a href="https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/3_Find_Numeric_Facts.ipynb">third SEC notebook</a> compares American and United. Both airlines filed their 2021 annual reports in the first quarter of 2022. These reports also give us figures for 2019 and 2020.</p>
-<p>In <code>filings_q1</code>, we can use each company’s identifier (<code>cik</code>) to find the accession number (<code>adsh</code>) of its 10-K. The only new table we need is <code>num</code>, which contains the numeric facts.</p>
+<p>In <code>filings_q1</code>, we can use each company’s identifier (<code>cik</code>) to find the accession number (<code>adsh</code>) of its 10-K. The only new table we need is <code>num</code>, which contains the numeric facts. Reading this table adds <strong>81.1 MiB</strong> to our download.</p>
 <div id="b32c1ddc" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a>dp.update_dera_file(</span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"2022q1.zip"</span>, tables<span class="op">=</span><span class="st">"num"</span>, skip_existing<span class="op">=</span><span class="va">True</span>, source<span class="op">=</span><span class="st">"sec"</span></span>

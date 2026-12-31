@@ -121,7 +121,7 @@ The query took 1.43 seconds on my connection.
 
 The [second SEC notebook](https://github.com/sec-gov/python-for-dera-financial-datasets/blob/main/examples/2_Read_Multiple_Data_Sets.ipynb) combines four quarters of filings.
 We already have the first quarter's filings in `filings_q1`.
-Reading just the `sub` table for each of the other three quarters adds about 1.7 MiB to our download.
+Reading just the `sub` table for each of the other three quarters adds about **1.7 MiB** to our download.
 
 For the remaining examples, we'll use `update_dera_file()` to save the tables we need as Parquet files.
 With `skip_existing=True`, we reuse existing Parquet files without checking for updates.
@@ -166,6 +166,7 @@ These reports also give us figures for 2019 and 2020.
 
 In `filings_q1`, we can use each company's identifier (`cik`) to find the accession number (`adsh`) of its 10-K.
 The only new table we need is `num`, which contains the numeric facts.
+Reading this table adds **81.1 MiB** to our download.
 
 ```{python}
 dp.update_dera_file(
