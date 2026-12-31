@@ -71,184 +71,10 @@ parse_sec_raw_datetime <- function(x) {
   lubridate::ymd_hms(x, tz = sec_raw_datetime_tz)
 }
 
-# A quoted field spanning physical lines can silently absorb later records.
-# Its presence triggers a retry. Only the literal reread has reliable rows.
-.has_joined_record <- function(df) {
-  any(vapply(df, function(x) {
-    is.character(x) && any(grepl("\n", x, fixed = TRUE, useBytes = TRUE))
-  }, logical(1)))
-}
-
-# After a literal reread, every row corresponds to one physical line.
-# Look only at fields beginning with a quote. Doubled quotes are balanced.
-.literal_quote_problems <- function(df, source) {
-  dplyr::bind_rows(lapply(seq_along(df), function(col) {
-    x <- df[[col]]
-    if (!is.character(x)) return(NULL)
-    i <- which(startsWith(x, '"'))
-    if (!length(i)) return(NULL)
-    odd <- stringr::str_count(x[i], stringr::fixed('"')) %% 2L == 1L
-    if (!any(odd)) return(NULL)
-    tibble::tibble(
-      row = i[odd] + 1L, col = col, expected = "balanced quotes",
-      actual = "unmatched opening quote", file = source
-    )
-  }))
-}
-
-read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
-                           table = spec$source) {
-  parsed <- .read_zip_table_once(
-    unz(zip_file, spec$source),
-    spec = spec
-  )
-  initial_problems <- parsed$problems
-  repairs <- character()
-  joined <- !is.null(spec$fallback_quote) && .has_joined_record(parsed$df)
-  if (joined) parsed$df <- NULL
-
-  if (!is.null(spec$fallback_quote) && (joined || nrow(initial_problems) > 0)) {
-    fallback_spec <- spec
-    fallback_spec$quote <- spec$fallback_quote
-    parsed_fallback <- .read_zip_table_once(
-      unz(zip_file, spec$source),
-      spec = fallback_spec
-    )
-    # A literal read may expose extra tabs that were hidden in a merged
-    # record. Keep the separate records and let tab repair handle them.
-    if (joined || nrow(parsed_fallback$problems) <= nrow(parsed$problems)) {
-      parsed <- parsed_fallback
-      initial_problems <- parsed$problems
-      repairs <- c(repairs, "quote-fallback")
-    }
-  }
-
-  if (nrow(parsed$problems) > 0 && isTRUE(spec$repair_tabs)) {
-    repaired_input <- .repair_zip_table_tabs(zip_file, spec)
-    repair_spec <- spec
-    if (!is.null(spec$fallback_quote)) {
-      repair_spec$quote <- spec$fallback_quote
-    }
-    parsed_repaired <- .read_zip_table_once(
-      repaired_input,
-      spec = repair_spec
-    )
-    if (nrow(parsed_repaired$problems) <= nrow(parsed$problems)) {
-      parsed <- parsed_repaired
-      repairs <- union(repairs, "tab-repair")
-    }
-  }
-
-  if ("quote-fallback" %in% repairs) {
-    # Count every unmatched field, even if the first read joined several
-    # records or emitted multiple warnings for the same opening quote.
-    quotes <- .literal_quote_problems(parsed$df, spec$source)
-    initial_problems <- dplyr::bind_rows(initial_problems, quotes)
-    initial_problems <- initial_problems[order(initial_problems$row), ]
-  }
-
-  df <- parsed$df
-
-  problems <- .warn_parsing_problems(
-    problems = parsed$problems,
-    source_file = source_file,
-    table = table,
-    source = spec$source,
-    parsing_warning = parsed$parsing_warning
-  )
-  attr(df, "dera_parse_problems") <- problems
-  attr(df, "dera_initial_parse_problems") <- initial_problems
-  attr(df, "dera_parse_repairs") <- repairs
-
-  for (col in spec$date_cols) {
-    df[[col]] <- lubridate::ymd(df[[col]])
-  }
-  for (col in spec$datetime_cols) {
-    df[[col]] <- parse_sec_raw_datetime(df[[col]])
-  }
-
-  df
-}
-
-.read_zip_table_once <- function(input, spec) {
-  types <- spec$col_types
-  col <- spec$decimal_col
-  if (!is.null(col)) substr(types, col, col) <- "c"
-  parsing_warning <- FALSE
-  df <- withCallingHandlers(
-    readr::read_tsv(
-      input,
-      col_types = types,
-      progress = FALSE,
-      quote = spec$quote %||% "\""
-    ),
-    warning = function(cnd) {
-      if (grepl("One or more parsing issues", conditionMessage(cnd), fixed = TRUE)) {
-        parsing_warning <<- TRUE
-        rlang::cnd_muffle(cnd)
-      }
-    }
-  )
-
-  problems <- readr::problems(df)
-  if (!is.null(col)) {
-    # readr can lose a digit when it scales a large integer by 10^4
-    # before converting it back to a double. Drop only all-zero fractions.
-    tokens <- sub("^([+-]?[0-9]+)\\.0+$", "\\1", df[[col]], perl = TRUE)
-    values <- suppressWarnings(readr::parse_double(tokens))
-    issues <- readr::problems(values)
-    if (nrow(issues)) {
-      issues$row <- issues$row + 1L  # header
-      issues$col <- col
-      issues$file <- spec$source
-      problems <- dplyr::bind_rows(problems, issues)
-      problems <- problems[order(problems$row), ]
-    }
-    df[[col]] <- values
-  }
-
-  list(df = df, problems = problems, parsing_warning = parsing_warning)
-}
-
-.repair_zip_table_tabs <- function(zip_file, spec) {
-  con <- unz(zip_file, spec$source)
-  on.exit(close(con), add = TRUE)
-  lines <- readLines(con, warn = FALSE)
-  I(paste(.repair_tsv_lines(lines, nchar(spec$col_types)), collapse = "\n"))
-}
-
-.repair_tsv_lines <- function(lines, expected_cols) {
-  vapply(lines, .repair_tsv_line, character(1), expected_cols = expected_cols)
-}
-
-.repair_tsv_line <- function(line, expected_cols) {
-  fields <- strsplit(line, "\t", fixed = TRUE)[[1]]
-  n_fields <- length(fields)
-
-  if (n_fields == expected_cols) {
-    return(line)
-  }
-  if (n_fields < expected_cols) {
-    return(paste(c(fields, rep("", expected_cols - n_fields)), collapse = "\t"))
-  }
-
-  paste(
-    c(fields[seq_len(expected_cols - 1L)],
-      paste(fields[expected_cols:n_fields], collapse = " ")),
-    collapse = "\t"
-  )
-}
-
-.parsing_metadata <- function(df, table, source) {
-  problems <- attr(df, "dera_parse_problems")
-  if (is.null(problems)) {
-    problems <- readr::problems(df)
-  }
-  initial_problems <- attr(df, "dera_initial_parse_problems")
-  if (is.null(initial_problems)) {
-    initial_problems <- problems
-  }
-  repairs <- attr(df, "dera_parse_repairs") %||% character()
+.parsing_metadata <- function(df, table, source, diagnostics = attributes(df)) {
+  problems <- diagnostics$dera_parse_problems %||% data.frame()
+  initial_problems <- diagnostics$dera_initial_parse_problems %||% problems
+  repairs <- diagnostics$dera_parse_repairs %||% character()
 
   list(
     dera_source_table = table,
@@ -273,9 +99,8 @@ read_zip_table <- function(zip_file, spec, source_file = basename(zip_file),
   )
 }
 
-.warn_parsing_problems <- function(problems, source_file, table, source,
-                                   parsing_warning = FALSE) {
-  if (!isTRUE(parsing_warning) && nrow(problems) == 0) {
+.warn_parsing_problems <- function(problems, source_file, table, source) {
+  if (nrow(problems) == 0) {
     return(invisible(problems))
   }
 
@@ -324,8 +149,11 @@ write_table_parquet <- function(df, table, period, pq_dir, metadata) {
 
 update_dataset_file <- function(file, dataset, data_dir = NULL,
                                 user_agent = NULL, last_modified = NULL,
-                                quiet = FALSE, cache = TRUE, archive = FALSE) {
+                                quiet = FALSE, cache = TRUE, archive = FALSE,
+                                workers = 1L, prefetch = .native_prefetch(),
+                                pool = NULL) {
   cfg <- dera_datasets(dataset)
+  workers <- .worker_count(workers, cfg$table_specs, prefetch)
   data_dir <- dera_data_dir(data_dir)
   user_agent <- dera_user_agent(user_agent)
   source_url <- paste0(cfg$zip_base_url, file)
@@ -355,25 +183,12 @@ update_dataset_file <- function(file, dataset, data_dir = NULL,
     last_modified = last_modified
   )
 
-  out <- purrr::imap_chr(cfg$table_specs, function(spec, table) {
-    df <- read_zip_table(
-      zip_file,
-      spec,
-      source_file = file,
-      table = table
-    )
-    write_table_parquet(
-      df,
-      table,
-      period,
-      pq_dir,
-      metadata = c(
-        metadata,
-        .parsing_metadata(df, table, spec$source),
-        .datetime_metadata(spec)
-      )
-    )
-  })
+  if (is.null(pool) && workers > 1L) {
+    pool <- .start_workers(workers)
+    on.exit(parallel::stopCluster(pool), add = TRUE)
+  }
+  out <- .convert_tables(zip_file, cfg$table_specs, period, pq_dir, metadata,
+                         pool, prefetch)
 
   tibble::tibble(
     dataset = cfg$dataset,
@@ -402,13 +217,17 @@ update_dataset_file <- function(file, dataset, data_dir = NULL,
 #'   under a timestamped `archive/` subdirectory before replacement. Ignored
 #'   when caching is disabled.
 #'
+#' @inheritParams update_dera
+#'
 #' @return A tibble describing the Parquet files written.
 #' @export
 update_dera_file <- function(file, data_dir = NULL,
                              user_agent = NULL,
                              quiet = FALSE,
                              cache = TRUE,
-                             archive = FALSE) {
+                             archive = FALSE,
+                             workers = 1L,
+                             prefetch = .native_prefetch()) {
   update_dataset_file(
     file = file,
     dataset = "dera",
@@ -416,7 +235,9 @@ update_dera_file <- function(file, data_dir = NULL,
     user_agent = user_agent,
     quiet = quiet,
     cache = cache,
-    archive = archive
+    archive = archive,
+    workers = workers,
+    prefetch = prefetch
   )
 }
 
@@ -433,7 +254,9 @@ update_dera_notes_file <- function(file, data_dir = NULL,
                                    user_agent = NULL,
                                    quiet = FALSE,
                                    cache = TRUE,
-                                   archive = FALSE) {
+                                   archive = FALSE,
+                                   workers = 1L,
+                                   prefetch = .native_prefetch()) {
   update_dataset_file(
     file = file,
     dataset = "dera_notes",
@@ -441,6 +264,8 @@ update_dera_notes_file <- function(file, data_dir = NULL,
     user_agent = user_agent,
     quiet = quiet,
     cache = cache,
-    archive = archive
+    archive = archive,
+    workers = workers,
+    prefetch = prefetch
   )
 }

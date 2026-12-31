@@ -34,3 +34,4 @@
 ^[.]env$
 ^[.]Renviron$
 ^AGENTS[.]md$
+^src/Makevars$

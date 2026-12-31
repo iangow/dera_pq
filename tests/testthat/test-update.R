@@ -16,3 +16,28 @@ test_that("forced updates use all available SEC files", {
   )
   expect_equal(nrow(files_to_process(available, current, force = FALSE)), 0)
 })
+
+test_that("retired periods are reported and earlier archives survive", {
+  root <- withr::local_tempdir()
+  folder <- file.path(root, "dera_notes")
+  dir.create(folder)
+  cfg <- dera_datasets("dera_notes")
+  available <- data.frame(file = "2025q3_notes.zip")
+  old <- file.path(folder, "sub_notes_2025_07.parquet")
+  other <- file.path(folder, c("sub_notes_2025q3.parquet",
+                               "extra_notes_2025_07.parquet",
+                               "num_notes_2025_99.parquet"))
+  writeLines("v1", old)
+  file.create(other)
+  expect_error(archive_orphaned_parquet(available[0, , drop = FALSE], cfg, root), "listing")
+  expect_true(file.exists(old))
+  expect_message(archive_orphaned_parquet(available, cfg, root),
+                 "2025_07.*Archived 1.*archive")
+  expect_true(all(file.exists(other)))
+  expect_false(file.exists(old))
+  writeLines("v2", old)
+  expect_silent(archive_orphaned_parquet(available, cfg, root, quiet = TRUE))
+  archived <- list.files(file.path(folder, "archive"), recursive = TRUE,
+                         full.names = TRUE)
+  expect_setequal(unname(vapply(archived, readLines, "")), c("v1", "v2"))
+})

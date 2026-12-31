@@ -1,0 +1,94 @@
+#!/bin/sh
+# Use the installed libarchive only when the complete dependency chain links.
+set -eu
+mode=auto
+platform=$(uname -s)
+for arg in "$@"; do
+    case "$arg" in
+        --enable-libarchive) mode=yes ;;
+        --disable-libarchive) mode=no ;;
+        --windows) platform=Windows ;;
+    esac
+done
+
+# Recompile when installing the same source directory with different options.
+cat > src/Makevars <<'MAKE'
+all: $(SHLIB)
+prefetch.o: Makevars
+MAKE
+fallback() {
+    if test "$mode" = yes; then
+        echo "configure: --enable-libarchive requested but $1" >&2
+        exit 1
+    fi
+    echo "configure: ZIP read-ahead via callr ($1)"
+    exit 0
+}
+test "$mode" != no || fallback "libarchive disabled"
+pkg=${PKG_CONFIG:-pkg-config}
+"$pkg" --exists libarchive || fallback "libarchive not found by pkg-config"
+includes=$("$pkg" --cflags libarchive) || fallback "missing libarchive headers"
+case "$platform" in
+    Darwin|Windows)
+        if test "$platform" = Windows; then
+            includes="$includes -DLIBARCHIVE_STATIC"
+        fi
+        # --static supplies private dependencies but -larchive can still
+        # select a dynamic library. Resolve the archives explicitly.
+        flags=$("$pkg" --static --libs libarchive) || fallback "missing static dependencies"
+        dirs=$("$pkg" --variable=libdir libarchive) || fallback "missing libarchive path"
+        for flag in $flags; do
+            case "$flag" in -L*) dirs="$dirs ${flag#-L}" ;; esac
+        done
+        libs=
+        for flag in $flags; do
+            case "$flag" in
+                -L*) continue ;;
+                -l*)
+                    name=lib${flag#-l}.a
+                    for dir in $dirs; do
+                        if test -f "$dir/$name"; then
+                            flag="$dir/$name"
+                            break
+                        fi
+                    done
+                    case "$platform:$flag" in
+                        Darwin:-lz|Darwin:-liconv|Darwin:-lbz2|Darwin:-llzma|Darwin:-lxml2) ;;
+                        Windows:-lbcrypt|Windows:-lws2_32|Windows:-lcrypt32|Windows:-ladvapi32) ;;
+                        *:-l*) fallback "missing static $name" ;;
+                    esac ;;
+                *.dylib|*.dll.a) fallback "shared dependency $flag" ;;
+            esac
+            libs="$libs $flag"
+        done ;;
+    *)
+        libs=$("$pkg" --libs libarchive) || fallback "missing libarchive libraries"
+        libs="$libs -pthread" ;;
+esac
+
+# Test the APIs and toolchain we actually use. Never execute a target binary.
+trap 'rm -f conftest.cpp conftest conftest.exe' EXIT
+cat > conftest.cpp <<'CPP'
+#include <archive.h>
+#include <archive_entry.h>
+#include <future>
+int main() {
+    archive *a = archive_read_new();
+    archive_read_support_format_zip_seekable(a);
+    archive_read_open_filename(a, "", 1024);
+    archive_entry *entry;
+    archive_read_next_header(a, &entry);
+    const void *data;
+    size_t size;
+    la_int64_t offset;
+    archive_read_data_block(a, &data, &size, &offset);
+    return std::async(std::launch::async, archive_read_free, a).get();
+}
+CPP
+cxx=$("${R_HOME}/bin/R" CMD config CXX) || fallback "cannot detect R's C++ compiler"
+if ! $cxx $includes conftest.cpp $libs -o conftest; then
+    fallback "libarchive link test failed"
+fi
+echo "PKG_CPPFLAGS = -DHAVE_LIBARCHIVE $includes" >> src/Makevars
+echo "PKG_LIBS = $libs" >> src/Makevars
+echo "configure: in-memory ZIP read-ahead via libarchive $("$pkg" --modversion libarchive)"

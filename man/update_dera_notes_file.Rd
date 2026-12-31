@@ -10,7 +10,9 @@ update_dera_notes_file(
   user_agent = NULL,
   quiet = FALSE,
   cache = TRUE,
-  archive = FALSE
+  archive = FALSE,
+  workers = 1L,
+  prefetch = .native_prefetch()
 )
 }
 \arguments{
@@ -31,6 +33,19 @@ after processing.}
 \item{archive}{If \code{TRUE}, preserve a previous cached ZIP and its metadata
 under a timestamped \verb{archive/} subdirectory before replacement. Ignored
 when caching is disabled.}
+
+\item{workers}{Maximum number of R processes converting tables from each
+ZIP. The default, 1, runs in the current session. Larger values use
+local workers and can increase memory use. Downloads remain sequential.}
+
+\item{prefetch}{Decompress the next block while parsing the current one
+for ZIP members of at least 256 MiB uncompressed. The default is \code{TRUE}
+when the package was built with \code{libarchive} and \code{FALSE} otherwise.
+The native reader uses one background thread per active large member
+and keeps the next block in memory. Without \code{libarchive}, explicitly
+setting \code{prefetch = TRUE} requires \code{callr} and uses a background R
+process and up to two temporary blocks per active large member.
+Set \code{prefetch = FALSE} to disable read-ahead on any build.}
 }
 \value{
 A tibble describing the Parquet files written.

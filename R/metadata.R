@@ -34,7 +34,7 @@ dera_metadata <- function(dataset, file, source_url, last_modified) {
 }
 
 write_parquet_with_metadata <- function(df, sink, metadata) {
-  tab <- arrow::arrow_table(df)
+  tab <- arrow::as_arrow_table(df)
   existing <- tab$schema$metadata
   metadata <- scalar_parquet_metadata(c(existing, metadata))
   tab <- tab$ReplaceSchemaMetadata(metadata)

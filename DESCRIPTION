@@ -14,6 +14,7 @@ Description: Downloads SEC DERA Financial Statement Data Sets and Financial
 License: MIT + file LICENSE
 URL: https://iangow.github.io/dera_pq/
 Encoding: UTF-8
+SystemRequirements: libarchive and pkg-config (optional, for in-memory ZIP read-ahead)
 Roxygen: list(markdown = TRUE)
 Depends:
     R (>= 4.1)
@@ -23,8 +24,8 @@ Imports:
     filelock,
     httr2 (>= 1.2.0),
     lubridate,
+    parallel,
     purrr,
-    readr,
     rlang,
     rvest,
     stringr,
@@ -34,6 +35,7 @@ Suggests:
     callr,
     knitr,
     pkgdown,
+    pkgload,
     quarto,
     rmarkdown,
     rstudioapi,

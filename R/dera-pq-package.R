@@ -5,4 +5,5 @@
 #'
 #' @keywords internal
 #' @importFrom rlang .data
+#' @useDynLib dera.pq, .registration = TRUE, .fixes = "C_"
 "_PACKAGE"

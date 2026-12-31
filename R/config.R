@@ -79,7 +79,6 @@ dera_notes_table_specs <- function() {
     num_notes = table_spec(
       source = "num.tsv",
       col_types = "cccdiccidciicddi",
-      decimal_col = 9L,  # value
       date_cols = "ddate",
       fallback_quote = ""
     ),
@@ -110,8 +109,7 @@ dera_notes_table_specs <- function() {
 
 table_spec <- function(source, col_types, date_cols = character(),
                        datetime_cols = character(), quote = "\"",
-                       fallback_quote = NULL, repair_tabs = FALSE,
-                       decimal_col = NULL) {
+                       fallback_quote = NULL, repair_tabs = FALSE) {
   list(
     source = source,
     col_types = col_types,
@@ -119,7 +117,6 @@ table_spec <- function(source, col_types, date_cols = character(),
     datetime_cols = datetime_cols,
     quote = quote,
     fallback_quote = fallback_quote,
-    repair_tabs = repair_tabs,
-    decimal_col = decimal_col
+    repair_tabs = repair_tabs
   )
 }

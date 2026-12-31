@@ -34,34 +34,33 @@ if (args[[4]] == "check") {
   quit()
 }
 threads <- as.integer(Sys.getenv("POLARS_MAX_THREADS", "4"))
-options(readr.num_threads = threads)
 arrow::set_cpu_count(threads)
-for (pkg in c("readr", "lubridate", "purrr", "stringr")) loadNamespace(pkg)
-stopifnot(readr::readr_threads() == threads)
+for (pkg in c("lubridate", "purrr", "stringr")) loadNamespace(pkg)
 elapsed <- function() unname(proc.time()[3])
-parse <- write <- rows <- 0
+# Time only Parquet row-group writes. Reading, any retries and temporary
+# Arrow streams are included in the remaining conversion time.
+write <- rows <- 0
+write_group <- .write_row_group
+.write_row_group <- function(writer, tab) {
+  t <- elapsed()
+  write_group(writer, tab)
+  write <<- write + elapsed() - t
+}
 start <- proc.time()
 # Optional table names allow a local comparison of just the affected members.
 tables <- if (length(args) > 4L) args[-(1:4)] else names(cfg$table_specs)
 stopifnot(all(tables %in% names(cfg$table_specs)))
 for (table in tables) {
   spec <- cfg$table_specs[[table]]
-  t <- elapsed()
-  df <- read_zip_table(archive, spec, file, table)
-  parse <- parse + elapsed() - t
-  rows <- rows + nrow(df)
-  t <- elapsed()
-  write_table_parquet(
-    df, table, period, file.path(out, cfg$schema),
-    c(meta, .parsing_metadata(df, table, spec$source), .datetime_metadata(spec))
+  result <- .convert_member(
+    archive, spec, table, period, file.path(out, cfg$schema), meta
   )
-  write <- write + elapsed() - t
-  rm(df)
+  rows <- rows + result$rows
 }
 duration <- proc.time() - start
+parse <- unname(duration[3]) - write
 cat(jsonlite::toJSON(list(
   elapsed = unname(duration[3]), cpu = sum(duration[1:2]), parse = parse,
   write = write, rows = rows, R = R.version.string,
-  readr = as.character(packageVersion("readr")),
   arrow = as.character(packageVersion("arrow"))
 ), auto_unbox = TRUE, digits = 8), "\n")

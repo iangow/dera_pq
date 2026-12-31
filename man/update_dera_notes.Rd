@@ -11,7 +11,9 @@ update_dera_notes(
   quiet = FALSE,
   cache = TRUE,
   force = FALSE,
-  archive = FALSE
+  archive = FALSE,
+  workers = 1L,
+  prefetch = .native_prefetch()
 )
 }
 \arguments{
@@ -22,7 +24,8 @@ using \code{dera_data_dir()}.}
 using \code{dera_user_agent()}.}
 
 \item{archive_orphans}{If \code{TRUE}, move Parquet files for periods no longer
-listed by the SEC into \verb{$DATA_DIR/dera_notes/archive}.}
+listed by the SEC into \verb{$DATA_DIR/dera_notes/archive}.
+Report the retired periods and archive location unless \code{quiet = TRUE}.}
 
 \item{quiet}{If \code{TRUE}, suppress progress messages.}
 
@@ -37,6 +40,19 @@ even when the local Parquet files already appear current.}
 \item{archive}{If \code{TRUE}, preserve a previous cached ZIP and its metadata
 under a timestamped \verb{archive/} subdirectory before replacement. Ignored
 when caching is disabled.}
+
+\item{workers}{Maximum number of R processes converting tables from each
+ZIP. The default, 1, runs in the current session. Larger values use
+local workers and can increase memory use. Downloads remain sequential.}
+
+\item{prefetch}{Decompress the next block while parsing the current one
+for ZIP members of at least 256 MiB uncompressed. The default is \code{TRUE}
+when the package was built with \code{libarchive} and \code{FALSE} otherwise.
+The native reader uses one background thread per active large member
+and keeps the next block in memory. Without \code{libarchive}, explicitly
+setting \code{prefetch = TRUE} requires \code{callr} and uses a background R
+process and up to two temporary blocks per active large member.
+Set \code{prefetch = FALSE} to disable read-ahead on any build.}
 }
 \value{
 Invisibly, a tibble of source zip files that were updated.

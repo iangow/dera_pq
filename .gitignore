@@ -27,3 +27,8 @@ __pycache__/
 /python/target/
 /python/src/dera_pq/_width*.so
 /python/src/dera_pq/_width*.pyd
+
+/src/Makevars
+/src/*.o
+/src/*.so
+/src/*.dll

@@ -135,17 +135,12 @@ test_that("read_zip_table keeps quoted tabs when quote parsing is enabled", {
   expect_equal(df$segt, 0)
 })
 
-test_that("tab repair folds extra trailing text fields", {
-  line <- paste(c("a", "b", "text", "with", "tabs"), collapse = "\t")
-
-  expect_equal(
-    .repair_tsv_line(line, expected_cols = 3),
-    paste(c("a", "b", "text with tabs"), collapse = "\t")
-  )
-  expect_equal(
-    .repair_tsv_line("a\tb", expected_cols = 3),
-    "a\tb\t"
-  )
+test_that("byte repairs fold extra trailing text and pad short rows", {
+  block <- charToRaw("a\tb\ttext\twith\ttabs\r\na\tb\t\r\nc\td\nx\ty\tlast\ttab")
+  fixed <- .repair_tabs(block, 3L)
+  expect_identical(fixed$rows, c(1L, 3L, 4L))
+  expect_identical(.block_lines(fixed$block),
+                   c("a\tb\ttext with tabs", "a\tb\t", "c\td\t", "x\ty\tlast tab"))
 })
 
 test_that("read_zip_table repairs embedded tabs in trailing text columns", {
